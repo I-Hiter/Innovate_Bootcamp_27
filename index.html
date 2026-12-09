@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#155071">
+  <meta name="description" content="哈尔滨工业大学竞技机器人队 27科创营的赛程、抽签、计时和计分工作台">
+  <title>27科创营结营比赛 · 哈尔滨工业大学竞技机器人队</title>
+  <link rel="icon" type="image/png" href="assets/bootcamp-logo.png">
+  <link rel="stylesheet" href="bootcamp-workbench.css?v=20261209-excel-export">
+  <script src="bootcamp-tournament-rules.js?v=20261209-opening-pairs" defer></script>
+  <script src="bootcamp-live-config.js?v=20261209-live-scores" defer></script>
+  <script src="bootcamp-live-sync.js?v=20261209-live-scores" defer></script>
+  <script src="vendor/sheetjs-0.20.3.min.js" defer></script>
+  <script src="bootcamp-excel-export.js" defer></script>
+  <script src="bootcamp-workbench.js?v=8128f56" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="masthead">
+      <a class="brand" href="#" aria-label="哈尔滨工业大学竞技机器人队 · 赛事首页">
+        <img class="brand-mark" src="assets/hit-robotics-logo.png" width="2186" height="894" alt="">
+        <span class="brand-name">
+          <strong>哈尔滨工业大学竞技机器人队</strong>
+          <small lang="en">Harbin Institute of Technology Competitive Robotics Team</small>
+        </span>
+      </a>
+      <img class="university-seal" src="assets/hit-university-seal.png" width="1122" height="1122" alt="哈尔滨工业大学校徽">
+    </div>
+    <div class="toolbar">
+      <div class="toolbar-inner">
+        <nav aria-label="赛事导航">
+          <a href="#schedule" data-nav="schedule">比赛赛程</a>
+          <a href="#results" data-nav="results">赛事名次</a>
+        </nav>
+        <div class="toolbar-actions">
+          <a id="live-link" class="live-link" hidden>计时进行中</a>
+          <span id="storage-status" class="storage-status"><i aria-hidden="true"></i>本机自动保存</span>
+          <button type="button" data-action="export">导出备份</button>
+          <button type="button" data-action="import">导入备份</button>
+          <button type="button" data-action="import-local-tournament" hidden>导入本机赛果</button>
+          <button type="button" data-action="open-event-reset">重置赛事</button>
+          <button type="button" data-action="judge-login" hidden>裁判登录</button>
+          <button type="button" data-action="judge-logout" hidden>退出裁判</button>
+          <input type="file" id="import-file" accept=".json,application/json" hidden>
+        </div>
+      </div>
+    </div>
+  </header>
+  <main id="app"></main>
+  <dialog id="draw-dialog" aria-labelledby="draw-title">
+    <div class="draw-body">
+      <h2 id="draw-title">排位赛抽签</h2>
+      <p>确认后将按此顺序安排上场。</p>
+      <ol id="draw-preview" class="draw-preview" aria-live="polite"></ol>
+      <div class="draw-actions">
+        <button class="button secondary" type="button" data-action="cancel-draw">取消</button>
+        <button class="button secondary" type="button" data-action="reroll">重新抽签</button>
+        <button class="button primary" type="button" data-action="confirm-draw">确定</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="judge-dialog" aria-labelledby="judge-title">
+    <form id="judge-form" class="draw-body" method="dialog">
+      <h2 id="judge-title">裁判登录</h2>
+      <label>裁判邮箱<input name="email" type="email" autocomplete="username" required></label>
+      <label>密码<input name="password" type="password" autocomplete="current-password" required></label>
+      <p id="judge-feedback" role="status" hidden></p>
+      <div class="draw-actions">
+        <button class="button secondary" type="button" data-action="cancel-judge-login">取消</button>
+        <button class="button primary" type="submit">登录</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="export-dialog" aria-labelledby="export-title">
+    <div class="draw-body">
+      <h2 id="export-title">导出赛事数据</h2>
+      <p>JSON 用于恢复赛事，Excel 用于查看和整理赛果。两份文件来自同一次导出。</p>
+      <p id="export-feedback" role="status" hidden></p>
+      <div class="draw-actions">
+        <button class="button secondary" type="button" data-action="close-export">关闭</button>
+        <button class="button secondary" type="button" data-action="export-json">下载 JSON 备份</button>
+        <button class="button primary" type="button" data-action="export-excel">下载 Excel 赛果</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="reset-dialog" class="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-description">
+    <div class="draw-body">
+      <h2 id="reset-title"></h2>
+      <p id="reset-description"></p>
+      <p id="reset-feedback" role="status" hidden></p>
+      <div class="draw-actions">
+        <button class="button secondary" type="button" data-action="cancel-reset" autofocus>取消</button>
+        <button class="button secondary" type="button" data-action="backup-before-reset">导出赛事备份</button>
+        <button class="button secondary" type="button" data-action="excel-before-reset" hidden>下载 Excel 赛果</button>
+        <button class="button danger" type="button" data-action="confirm-reset"></button>
+      </div>
+    </div>
+  </dialog>
+  <div id="notice" class="notice" role="status" hidden></div>
+</body>
+</html>
