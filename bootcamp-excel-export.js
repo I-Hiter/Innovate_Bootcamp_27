@@ -63,7 +63,15 @@
         ]];
       }), [10, 27, 12, 13, 18, 12, 13, 18, 12, 13]);
 
-    return Excel.write(book, { bookType: "xlsx", type: "base64", compression: true });
+    const details = draws.flatMap((team, index) => {
+      const record = state.qualification[team];
+      return record?.submitted ? [{ name: `排位 ${index + 1} · ${team} 队`, record }] : [];
+    });
+    T.MATCHES.forEach(({ id, title }, index) => {
+      const { record, outcome } = matches[id];
+      if (outcome) details.push({ name: `${index + 1} · ${title}`, record, winner: outcome.winner.team });
+    });
+    return window.BootcampScoreSheetExport.write(book, details);
   }
 
   window.BootcampExcelExport = { write };

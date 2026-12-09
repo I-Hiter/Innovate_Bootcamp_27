@@ -12,7 +12,9 @@
   <script src="bootcamp-live-config.js?v=20261209-live-scores" defer></script>
   <script src="bootcamp-live-sync.js?v=20261209-live-scores" defer></script>
   <script src="vendor/sheetjs-0.20.3.min.js" defer></script>
-  <script src="bootcamp-excel-export.js" defer></script>
+  <script src="bootcamp-score-sheet-template.js?v=20261209-match-details" defer></script>
+  <script src="bootcamp-score-sheet-export.js?v=20261209-match-details" defer></script>
+  <script src="bootcamp-excel-export.js?v=20261209-match-details" defer></script>
   <script src="bootcamp-workbench.js?v=8128f56" defer></script>
 </head>
 <body>
@@ -75,7 +77,7 @@
   <dialog id="export-dialog" aria-labelledby="export-title">
     <div class="draw-body">
       <h2 id="export-title">导出赛事数据</h2>
-      <p>JSON 用于恢复赛事，Excel 用于查看和整理赛果。两份文件来自同一次导出。</p>
+      <p>JSON 用于恢复赛事，Excel 包含赛程汇总和每场已登记比赛的计分明细。两份文件来自同一次导出。</p>
       <p id="export-feedback" role="status" hidden></p>
       <div class="draw-actions">
         <button class="button secondary" type="button" data-action="close-export">关闭</button>
