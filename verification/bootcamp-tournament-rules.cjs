@@ -164,7 +164,7 @@ test("qualification compares attack time only at full score and compares grams w
   assert.equal(T.bracket(state).matches.r1a.ready, false);
 });
 
-test("knockout winner compares combined score, full attack time and grams", () => {
+test("knockout winner compares combined score, each team's attack time and weight", () => {
   const record = T.newRecord(["A", "B"]);
   const [first, second] = record.rounds;
   first.timer = finishedClock(130);
@@ -173,28 +173,28 @@ test("knockout winner compares combined score, full attack time and grams", () =
   second.bonus = true;
   assert.deepEqual(T.matchDecision(record, weights), { winner: "B", reason: "score" });
   first.bonus = true;
+  assert.deepEqual(T.totals(record), [50, 50]);
+  assert.deepEqual(T.matchDecision(record), { winner: "B", reason: "time" });
+  first.timer = second.timer;
   assert.deepEqual(T.matchDecision(record, weights), { winner: "A", reason: "weight" });
   assert.deepEqual(T.matchDecision(record), { winner: null, reason: "weight-missing" });
   assert.deepEqual(T.matchDecision(record, { A: 1000, B: 1000 }), { winner: null, reason: "weight-equal" });
-  fullAttack(first);
-  fullAttack(second);
-  assert.deepEqual(T.matchDecision(record, weights), { winner: "B", reason: "time" });
-  first.timer = second.timer;
-  assert.deepEqual(T.matchDecision(record, weights), { winner: "A", reason: "weight" });
+  first.placement[0].done = true;
   first.placement[0].blocked = true;
-  second.placement[0].blocked = true;
-  assert.deepEqual(T.totals(record), [388, 388]);
-  first.timer = finishedClock(130);
-  assert.deepEqual(T.matchDecision(record, weights), { winner: "A", reason: "weight" });
+  assert.deepEqual(T.totals(record), [50, 70]);
+  assert.deepEqual(T.matchDecision(record, weights), { winner: "B", reason: "score" });
 });
 
-test("first-round winners with an equal score advance in weight order and keep their assigned colors", () => {
+test("first-round winners use attack time then weight for seeding and keep assigned colors", () => {
   const state = T.emptyState();
   state.draw = [...T.TEAMS];
   T.TEAMS.forEach((team, index) => qualifier(state, team, 3 - index));
   state.weights = { A: 1200, C: 1000 };
   play(state, "r1a", "A");
   play(state, "r1b", "C");
+  state.elimination.r1a.rounds[0].timer = finishedClock(180);
+  assert.deepEqual(T.bracket(state).matches.upper.teams, ["A", "C"]);
+  state.elimination.r1b.rounds[0].timer = finishedClock(180);
   assert.deepEqual(T.bracket(state).matches.upper.teams, ["C", "A"]);
   state.elimination.upper = T.newRecord(["C", "A"]);
   state.weights.A = 850;

@@ -387,11 +387,13 @@
         </div>
         <div class="table-wrap">
           <table class="schedule">
-            <thead><tr><th scope="col">抽签顺序</th><th scope="col">队伍</th><th scope="col">得分</th><th scope="col">攻方用时</th><th scope="col">车体重量（克）</th><th scope="col">排名</th><th scope="col">计分表</th></tr></thead>
+            <thead><tr><th scope="col">抽签顺序</th><th scope="col">队伍</th><th scope="col">得分</th><th scope="col">攻方用时</th><th scope="col">车体重量（kg）</th><th scope="col">排名</th><th scope="col">计分表</th></tr></thead>
             <tbody>${draws.map((team, index) => {
               const place = rank.findIndex(entry => entry.team === team);
               const entry = rank[place];
               const record = team ? state.qualification[team] : null;
+              const grams = state.weights?.[team];
+              const kilograms = grams == null ? null : grams / T.GRAMS_PER_KILOGRAM;
               return `<tr>
                 <td class="order">${String(index + 1).padStart(2, "0")}</td>
                 <td>${team && (canEdit() || entry)
@@ -400,16 +402,16 @@
                 <td class="numeric">${entry?.score ?? "—"}</td>
                 <td class="numeric">${record ? timeLabel(record.rounds[0]) : "—"}</td>
                 <td class="numeric">${team && canEdit() ? `<form class="weight-form" data-weight-team="${team}">
-                  <input type="number" min="1" step="1" inputmode="numeric" value="${state.weights?.[team] ?? ""}" aria-label="${team} 队车体重量（克）">
+                  <input type="number" min="0.001" step="0.001" inputmode="decimal" value="${kilograms ?? ""}" aria-label="${team} 队车体重量（kg）">
                   <button class="button secondary" type="submit" aria-label="保存 ${team} 队重量">保存</button>
-                </form>` : state.weights?.[team] ?? "—"}</td>
+                </form>` : kilograms ?? "—"}</td>
                 <td>${seeded && entry ? badge(`第 ${place + 1} 名`, "seed") : "—"}</td>
                 <td>${team && (canEdit() || entry) ? `<a class="text-link" href="${scoreLink("qualification", team)}">${entry ? "查看" : "计分"}</a>` : "—"}</td>
               </tr>`;
             }).join("")}</tbody>
           </table>
         </div>
-        <p class="stage-note">先比得分。同为进攻满分（${T.MAX_ATTACK} 分）时，攻方用时短者优先。其余同分或用时相同，车体较轻者优先。</p>
+        <p class="stage-note">先比单轮进攻得分。同为满分（${T.MAX_ATTACK} 分）时，攻方用时短者优先。其余同分或用时相同，车体较轻者优先。</p>
         ${!seeded && rank.length === 4 ? '<p class="stage-note">仍有同分队伍无法区分。请核对相关队伍的重量，排位确定后会生成淘汰赛对阵。</p>' : ""}
       </section>`;
   }
@@ -420,7 +422,7 @@
     return `
       <section class="stage elimination-stage" aria-labelledby="elimination-title">
         <div class="stage-head">
-          <div><h2 id="elimination-title">淘汰赛</h2><p>红方先攻，第二轮攻守交换。</p></div>
+          <div><h2 id="elimination-title">淘汰赛</h2><p>红方先攻，第二轮攻守交换。两轮总分相同，先比各自攻方用时，再比车体重量。</p></div>
           ${champion ? badge(`冠军 · ${champion} 队`, "champion") : badge(seeded ? "对阵已生成" : "等待排位结果", seeded ? "done" : "")}
         </div>
         <div class="bracket-key">
@@ -1032,9 +1034,9 @@
     event.preventDefault();
     if (!canEdit() || !state.draw.includes(team)) return;
     const input = form.querySelector("input");
-    const grams = input.valueAsNumber;
-    if (input.value !== "" && (!Number.isSafeInteger(grams) || grams <= 0)) {
-      tell("请输入大于零的整数克数。");
+    const grams = Math.round(input.valueAsNumber * T.GRAMS_PER_KILOGRAM);
+    if (input.value !== "" && (!input.validity.valid || !Number.isSafeInteger(grams) || grams <= 0)) {
+      tell("请输入大于零的公斤数，最多三位小数。");
       return;
     }
     const weights = { ...state.weights };

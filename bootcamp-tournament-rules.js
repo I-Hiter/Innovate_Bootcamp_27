@@ -4,6 +4,7 @@
   const TEAMS = ["A", "B", "C", "D"];
   const PREP_MS = 60_000;
   const RACE_MS = 240_000;
+  const GRAMS_PER_KILOGRAM = 1000;
   const PICKUP = [["正", 30], ["斜1", 50], ["斜2", 50]];
   const PLACEMENT = [["置1", 20], ["置2", 30], ["置3", 40]];
   const MULTIPLIERS = [10, 12, 14];
@@ -105,21 +106,21 @@
     return record.teams.map((team, index) => ({
       team,
       score: scores[index],
-      full: roundScore(record.rounds[index]).attack === MAX_ATTACK,
       elapsedMs: savedTime(record.rounds[index]),
       grams: weights[team] ?? null,
     }));
   }
 
-  function compareScoreAndTime(a, b) {
-    return b.score - a.score || (a.full && b.full
-      ? (a.elapsedMs ?? RACE_MS + 1) - (b.elapsedMs ?? RACE_MS + 1)
-      : 0);
+  function compareAttackTime(a, b) {
+    return (a.elapsedMs ?? RACE_MS + 1) - (b.elapsedMs ?? RACE_MS + 1);
   }
 
-  function comparePerformance(a, b) {
-    return compareScoreAndTime(a, b)
-      || (a.grams !== null && b.grams !== null ? a.grams - b.grams : 0);
+  function compareQualificationScore(a, b) {
+    return b.score - a.score || (a.score === MAX_ATTACK ? compareAttackTime(a, b) : 0);
+  }
+
+  function compareWeight(a, b) {
+    return a.grams !== null && b.grams !== null ? a.grams - b.grams : 0;
   }
 
   function rankings(state) {
@@ -135,7 +136,7 @@
       const oldSeconds = entry => entry.elapsedMs === null ? RACE_MS / 1000 + 1 : Math.ceil(entry.elapsedMs / 1000);
       return entries.sort((a, b) => b.score - a.score || oldSeconds(a) - oldSeconds(b) || a.order - b.order);
     }
-    return entries.sort((a, b) => compareScoreAndTime(a, b)
+    return entries.sort((a, b) => compareQualificationScore(a, b)
       || (a.grams ?? Number.POSITIVE_INFINITY) - (b.grams ?? Number.POSITIVE_INFINITY)
       || a.order - b.order);
   }
@@ -143,18 +144,22 @@
   function seedOrder(state, rank = rankings(state)) {
     if (rank.length !== TEAMS.length) return null;
     if (!state.seedOrder && !Object.keys(state.elimination).length
-      && rank.slice(1).some((entry, index) => comparePerformance(rank[index], entry) === 0)) return null;
+      && rank.slice(1).some((entry, index) => {
+        const previous = rank[index];
+        return !compareQualificationScore(previous, entry) && !compareWeight(previous, entry);
+      })) return null;
     return rank.map(entry => entry.team);
   }
 
   function matchDecision(record, weights) {
     const [red, blue] = performances(record, weights);
     if (red.score !== blue.score) return { winner: red.score > blue.score ? red.team : blue.team, reason: "score" };
-    const time = compareScoreAndTime(red, blue);
+    const time = compareAttackTime(red, blue);
     if (time) return { winner: time < 0 ? red.team : blue.team, reason: "time" };
     if (red.grams === null || blue.grams === null) return { winner: null, reason: "weight-missing" };
-    if (red.grams === blue.grams) return { winner: null, reason: "weight-equal" };
-    return { winner: red.grams < blue.grams ? red.team : blue.team, reason: "weight" };
+    const weight = compareWeight(red, blue);
+    return weight ? { winner: weight < 0 ? red.team : blue.team, reason: "weight" }
+      : { winner: null, reason: "weight-equal" };
   }
 
   function result(record, weights) {
@@ -208,7 +213,8 @@
       if (Array.isArray(saved) && saved.length === 2 && saved[0] !== saved[1]
         && saved.every(team => candidates.some(candidate => candidate.team === team))) return saved;
       return candidates
-        .sort((a, b) => comparePerformance(a, b) || rank.indexOf(a.team) - rank.indexOf(b.team))
+        .sort((a, b) => b.score - a.score || compareAttackTime(a, b)
+          || compareWeight(a, b) || rank.indexOf(a.team) - rank.indexOf(b.team))
         .map(entry => entry.team);
     }
 
@@ -354,7 +360,7 @@
   }
 
   const tournament = {
-    TEAMS, PREP_MS, RACE_MS, PICKUP, PLACEMENT, MULTIPLIERS, MAX_ATTACK, MATCHES,
+    TEAMS, PREP_MS, RACE_MS, GRAMS_PER_KILOGRAM, PICKUP, PLACEMENT, MULTIPLIERS, MAX_ATTACK, MATCHES,
     emptyState, drawTeams, newRecord, resetScores, roundScore, totals, clock, savedTime, rankings,
     seedOrder, matchDecision, bracket, standings, canReopen, runningClocks, settleClocks, timerFinished, upgradeState, validState,
   };

@@ -39,15 +39,16 @@
       ]), [12, 13, 15, 15, 17, 18]);
 
     const draws = state.draw.length ? state.draw : T.TEAMS.map(() => null);
-    addSheet(book, "排位赛", ["抽签顺序", "队伍", "排名", "得分", "正式用时", "状态", "车体重量（克）"],
+    addSheet(book, "排位赛", ["抽签顺序", "队伍", "排名", "得分", "正式用时", "状态", "车体重量（kg）"],
       draws.map((team, index) => {
         const position = rank.findIndex(entry => entry.team === team);
         const record = team ? state.qualification[team] : null;
+        const grams = state.weights?.[team];
         return [
           index + 1, teamName(team), seeded ? position + 1 : null,
           rank[position]?.score, officialTime(record?.rounds[0]),
           !team ? "待抽签" : record?.submitted ? "已登记" : "待登记",
-          state.weights?.[team],
+          grams == null ? null : grams / T.GRAMS_PER_KILOGRAM,
         ];
       }), [14, 13, 10, 10, 17, 14, 18]);
 
