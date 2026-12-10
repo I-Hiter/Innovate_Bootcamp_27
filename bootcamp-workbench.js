@@ -411,7 +411,7 @@
             }).join("")}</tbody>
           </table>
         </div>
-        <p class="stage-note">先比单轮进攻得分。同为满分（${T.MAX_ATTACK} 分）时，攻方用时短者优先。其余同分或用时相同，车体较轻者优先。</p>
+        <p class="stage-note">得分高者优先，同为满分（${T.MAX_ATTACK} 分）时，用时短者优先。其余同分或用时相同，车体较轻者优先。</p>
         ${!seeded && rank.length === 4 ? '<p class="stage-note">仍有同分队伍无法区分。请核对相关队伍的重量，排位确定后会生成淘汰赛对阵。</p>' : ""}
       </section>`;
   }
