@@ -7,6 +7,8 @@
   const PICKUP = [["正", 30], ["斜1", 50], ["斜2", 50]];
   const PLACEMENT = [["置1", 20], ["置2", 30], ["置3", 40]];
   const MULTIPLIERS = [10, 12, 14];
+  const MAX_ATTACK = 3 * 10 + 50 + [...PICKUP, ...PLACEMENT]
+    .reduce((total, [, points]) => total + points * Math.max(...MULTIPLIERS) / 10, 0);
   const MATCHES = [
     { id: "r1a", title: "淘汰赛第一轮 · 第 1 场", sources: [] },
     { id: "r1b", title: "淘汰赛第一轮 · 第 2 场", sources: [] },
@@ -98,28 +100,76 @@
     return round.timer?.elapsedMs ?? null;
   }
 
-  function rankings(state) {
-    const skippedTime = RACE_MS / 1000 + 1;
-    return state.draw.flatMap((team, order) => {
-      const record = state.qualification[team];
-      if (!record?.submitted) return [];
-      const elapsed = savedTime(record.rounds[0]);
-      return [{ team, order, score: totals(record)[0], seconds: elapsed === null ? null : Math.ceil(elapsed / 1000) }];
-    }).sort((a, b) => b.score - a.score
-      || (a.seconds ?? skippedTime) - (b.seconds ?? skippedTime) || a.order - b.order);
+  function performances(record, weights = {}) {
+    const scores = totals(record);
+    return record.teams.map((team, index) => ({
+      team,
+      score: scores[index],
+      full: roundScore(record.rounds[index]).attack === MAX_ATTACK,
+      elapsedMs: savedTime(record.rounds[index]),
+      grams: weights[team] ?? null,
+    }));
   }
 
-  function result(record) {
+  function compareScoreAndTime(a, b) {
+    return b.score - a.score || (a.full && b.full
+      ? (a.elapsedMs ?? RACE_MS + 1) - (b.elapsedMs ?? RACE_MS + 1)
+      : 0);
+  }
+
+  function comparePerformance(a, b) {
+    return compareScoreAndTime(a, b)
+      || (a.grams !== null && b.grams !== null ? a.grams - b.grams : 0);
+  }
+
+  function rankings(state) {
+    const entries = state.draw.flatMap((team, order) => {
+      const record = state.qualification[team];
+      if (!record?.submitted) return [];
+      return [{ ...performances(record, state.weights)[0], order }];
+    });
+    if (state.seedOrder) return entries.sort((a, b) =>
+      state.seedOrder.indexOf(a.team) - state.seedOrder.indexOf(b.team));
+    if (Object.keys(state.elimination).length) {
+      // Pre-upgrade brackets already used whole-second time and draw order for seeding.
+      const oldSeconds = entry => entry.elapsedMs === null ? RACE_MS / 1000 + 1 : Math.ceil(entry.elapsedMs / 1000);
+      return entries.sort((a, b) => b.score - a.score || oldSeconds(a) - oldSeconds(b) || a.order - b.order);
+    }
+    return entries.sort((a, b) => compareScoreAndTime(a, b)
+      || (a.grams ?? Number.POSITIVE_INFINITY) - (b.grams ?? Number.POSITIVE_INFINITY)
+      || a.order - b.order);
+  }
+
+  function seedOrder(state, rank = rankings(state)) {
+    if (rank.length !== TEAMS.length) return null;
+    if (!state.seedOrder && !Object.keys(state.elimination).length
+      && rank.slice(1).some((entry, index) => comparePerformance(rank[index], entry) === 0)) return null;
+    return rank.map(entry => entry.team);
+  }
+
+  function matchDecision(record, weights) {
+    const [red, blue] = performances(record, weights);
+    if (red.score !== blue.score) return { winner: red.score > blue.score ? red.team : blue.team, reason: "score" };
+    const time = compareScoreAndTime(red, blue);
+    if (time) return { winner: time < 0 ? red.team : blue.team, reason: "time" };
+    if (red.grams === null || blue.grams === null) return { winner: null, reason: "weight-missing" };
+    if (red.grams === blue.grams) return { winner: null, reason: "weight-equal" };
+    return { winner: red.grams < blue.grams ? red.team : blue.team, reason: "weight" };
+  }
+
+  function result(record, weights) {
     if (!record?.submitted) return null;
-    const scores = totals(record);
     const [red, blue] = record.teams;
-    const winner = scores[0] === scores[1] ? record.tieWinner : scores[0] > scores[1] ? red : blue;
-    const teamResult = team => ({ team, score: scores[record.teams.indexOf(team)] });
-    return { winner: teamResult(winner), loser: teamResult(winner === red ? blue : red) };
+    const entries = performances(record, weights);
+    const winner = entries[0].score === entries[1].score ? record.tieWinner
+      : entries[0].score > entries[1].score ? red : blue;
+    if (![red, blue].includes(winner)) return null;
+    const index = winner === red ? 0 : 1;
+    return { winner: entries[index], loser: entries[1 - index] };
   }
 
   function openingPairs(state, rank) {
-    if (rank.length !== TEAMS.length) return [[null, null], [null, null]];
+    if (!rank) return [[null, null], [null, null]];
     const [first, second, third, fourth] = rank;
     const legacy = [[first, fourth], [second, third]];
     // Keep the original pairings for tournaments with a first-round score sheet already started.
@@ -131,8 +181,8 @@
     return hasLegacyRecord ? legacy : [[first, second], [third, fourth]];
   }
 
-  function bracket(state, firstRound) {
-    const rank = rankings(state).map(entry => entry.team);
+  function bracket(state, firstRound, savedMatches = state.elimination) {
+    const rank = seedOrder(state);
     const pairs = firstRound ?? openingPairs(state, rank);
     const losses = Object.fromEntries(TEAMS.map(team => [team, 0]));
     const wins = Object.fromEntries(TEAMS.map(team => [team, 0]));
@@ -142,7 +192,7 @@
       const ready = needed && teams.every(Boolean);
       const rounds = ready ? state.elimination[id] : null;
       const record = rounds && rounds.teams.every((team, index) => team === teams[index]) ? rounds : null;
-      const outcome = result(record);
+      const outcome = result(record, state.weights);
       if (outcome) {
         wins[outcome.winner.team] += 1;
         losses[outcome.loser.team] += 1;
@@ -151,17 +201,21 @@
       return matches[id];
     }
 
-    function paired(first, second, side) {
+    function paired(first, second, side, id) {
       if (!first.outcome || !second.outcome) return [null, null];
-      return [first.outcome[side], second.outcome[side]]
-        .sort((a, b) => b.score - a.score || rank.indexOf(a.team) - rank.indexOf(b.team))
+      const candidates = [first.outcome[side], second.outcome[side]];
+      const saved = savedMatches[id]?.teams;
+      if (Array.isArray(saved) && saved.length === 2 && saved[0] !== saved[1]
+        && saved.every(team => candidates.some(candidate => candidate.team === team))) return saved;
+      return candidates
+        .sort((a, b) => comparePerformance(a, b) || rank.indexOf(a.team) - rank.indexOf(b.team))
         .map(entry => entry.team);
     }
 
     const first = add("r1a", pairs[0]);
     const second = add("r1b", pairs[1]);
-    const upper = add("upper", paired(first, second, "winner"));
-    const lower1 = add("lower1", paired(first, second, "loser"));
+    const upper = add("upper", paired(first, second, "winner", "upper"));
+    const lower1 = add("lower1", paired(first, second, "loser", "lower1"));
     const lower2 = add("lower2", [upper.outcome?.loser.team, lower1.outcome?.winner.team]);
     const final = add("final", [upper.outcome?.winner.team, lower2.outcome?.winner.team]);
     const needsReset = Boolean(final.outcome && losses[final.outcome.loser.team] < 2);
@@ -281,13 +335,18 @@
     }
     if (!Object.entries(state.qualification).every(([team, record]) =>
       state.draw.includes(team) && validRecord(record, [team]))) return false;
+    if (state.weights !== undefined && (!map(state.weights) || !Object.entries(state.weights).every(([team, grams]) =>
+      state.draw.includes(team) && Number.isSafeInteger(grams) && grams > 0))) return false;
+    if (state.seedOrder !== undefined && (!list(state.seedOrder, TEAMS.length)
+      || new Set(state.seedOrder).size !== TEAMS.length
+      || !state.seedOrder.every(team => state.draw.includes(team) && state.qualification[team]?.submitted))) return false;
     if (!Object.keys(state.elimination).every(id => MATCHES.some(match => match.id === id))) return false;
     const checked = { ...state, elimination: {} };
-    const pairs = openingPairs(state, rankings(state).map(entry => entry.team));
+    const pairs = openingPairs(state, seedOrder(state));
     for (const { id } of MATCHES) {
       if (!Object.hasOwn(state.elimination, id)) continue;
-      const match = bracket(checked, pairs).matches[id];
       const record = state.elimination[id];
+      const match = bracket(checked, pairs, state.elimination).matches[id];
       if (!match.ready || !validRecord(record, match.teams)) return false;
       checked.elimination[id] = record;
     }
@@ -295,9 +354,9 @@
   }
 
   const tournament = {
-    TEAMS, PREP_MS, RACE_MS, PICKUP, PLACEMENT, MULTIPLIERS, MATCHES,
+    TEAMS, PREP_MS, RACE_MS, PICKUP, PLACEMENT, MULTIPLIERS, MAX_ATTACK, MATCHES,
     emptyState, drawTeams, newRecord, resetScores, roundScore, totals, clock, savedTime, rankings,
-    bracket, standings, canReopen, runningClocks, settleClocks, timerFinished, upgradeState, validState,
+    seedOrder, matchDecision, bracket, standings, canReopen, runningClocks, settleClocks, timerFinished, upgradeState, validState,
   };
   if (typeof module === "object") module.exports = tournament;
   else root.Tournament = tournament;

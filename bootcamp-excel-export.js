@@ -5,7 +5,7 @@
   const T = window.Tournament;
 
   function duration(ms) {
-    return ms == null ? null : { t: "n", v: Math.ceil(ms / 1000) / 86400, z: "[m]:ss" };
+    return ms == null ? null : { t: "n", v: ms / 86400000, z: "[m]:ss.000" };
   }
 
   function officialTime(round) {
@@ -28,6 +28,7 @@
   function write(state) {
     const book = Excel.utils.book_new();
     const rank = T.rankings(state);
+    const seeded = Boolean(T.seedOrder(state, rank));
     const { matches, losses } = T.bracket(state);
     const places = ["冠军", "亚军", "季军", "殿军"];
 
@@ -38,16 +39,17 @@
       ]), [12, 13, 15, 15, 17, 18]);
 
     const draws = state.draw.length ? state.draw : T.TEAMS.map(() => null);
-    addSheet(book, "排位赛", ["抽签顺序", "队伍", "排名", "得分", "正式用时", "状态"],
+    addSheet(book, "排位赛", ["抽签顺序", "队伍", "排名", "得分", "正式用时", "状态", "车体重量（克）"],
       draws.map((team, index) => {
         const position = rank.findIndex(entry => entry.team === team);
         const record = team ? state.qualification[team] : null;
         return [
-          index + 1, teamName(team), rank.length === T.TEAMS.length ? position + 1 : null,
+          index + 1, teamName(team), seeded ? position + 1 : null,
           rank[position]?.score, officialTime(record?.rounds[0]),
           !team ? "待抽签" : record?.submitted ? "已登记" : "待登记",
+          state.weights?.[team],
         ];
-      }), [14, 13, 10, 10, 15, 14]);
+      }), [14, 13, 10, 10, 17, 14, 18]);
 
     addSheet(book, "淘汰赛",
       ["场次", "阶段", "红方", "红方得分", "红方正式用时", "蓝方", "蓝方得分", "蓝方正式用时", "获胜队", "状态"],

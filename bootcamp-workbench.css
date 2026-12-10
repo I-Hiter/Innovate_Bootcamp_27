@@ -184,6 +184,16 @@ table { width: 100%; border-collapse: collapse; text-align: left; font-variant-n
 .schedule thead th { color: #3b586d; font-size: .88rem; background: #edf3f7; }
 .schedule tbody tr:hover { background: #f5f9fb; }
 .schedule td { height: 51px; font-size: .93rem; }
+.weight-form { display: flex; align-items: center; gap: 6px; }
+.weight-form input {
+  width: 5.5rem;
+  padding: 6px;
+  border: 1px solid #a7b9c7;
+  border-radius: 5px;
+  color: inherit;
+  font: inherit;
+}
+.weight-form .button { min-height: 32px; padding: 4px 8px; white-space: nowrap; }
 .order { color: var(--muted); font-family: ui-monospace, monospace; }
 .numeric { font-weight: 700; }
 .team-mark {
@@ -489,8 +499,6 @@ input:is([type="checkbox"], [type="radio"]) { accent-color: var(--blue); width: 
 .team-total strong { margin-left: auto; font-size: 1.5rem; }
 .aside-note { margin: 8px 0 0; color: var(--muted); font-size: .83rem; }
 .tie-controls { margin: 5px 0 10px; padding: 9px; border: 1px solid #d9bd76; border-radius: 6px; }
-.tie-controls legend { font-size: .84rem; color: #694a10; }
-.tie-controls label + label { margin-left: 8px; }
 .notice {
   position: fixed;
   bottom: 18px;

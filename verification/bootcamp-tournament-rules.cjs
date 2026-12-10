@@ -11,6 +11,16 @@ function qualifier(state, team, areas, seconds = 240) {
   record.rounds[0].timer = finishedClock(seconds);
   record.submitted = true;
   state.qualification[team] = record;
+  return record.rounds[0];
+}
+
+function fullAttack(round) {
+  round.areas.fill(true);
+  round.bonus = true;
+  for (const item of [...round.pickup, ...round.placement]) {
+    item.done = true;
+    item.multiplier = 14;
+  }
 }
 
 function play(state, id, winningTeam, extra = false) {
@@ -23,6 +33,7 @@ function play(state, id, winningTeam, extra = false) {
   record.rounds[winner].areas[0] = extra;
   for (const round of record.rounds) round.timer = finishedClock(240);
   record.submitted = true;
+  if (!Object.keys(state.elimination).length) state.seedOrder = T.seedOrder(state);
   state.elimination[id] = record;
   assert.equal(T.bracket(state).matches[id].outcome.winner.team, winningTeam);
   assert.ok(T.validState(JSON.parse(JSON.stringify(state))));
@@ -88,7 +99,7 @@ test("preparation expires independently and the race records the full four minut
   assert.equal(T.runningClocks(state).length, 0);
 });
 
-test("legacy race times migrate and a skipped timer does not win a qualification time tie-break", () => {
+test("legacy race times migrate and a skipped timer does not win a full-score time tie-break", () => {
   const old = T.emptyState();
   old.version = 1;
   old.draw = [...T.TEAMS];
@@ -99,7 +110,9 @@ test("legacy race times migrate and a skipped timer does not win a qualification
   assert.equal(state.qualification.A.rounds[0].preparation.elapsedMs, T.PREP_MS);
   assert.equal(T.savedTime(state.qualification.A.rounds[0]), T.RACE_MS);
   qualifier(state, "B", 1, 220);
+  fullAttack(state.qualification.B.rounds[0]);
   const round = state.qualification.A.rounds[0];
+  fullAttack(round);
   round.timer = { startAt: null, elapsedMs: null, skipped: true };
   assert.ok(T.timerFinished(round.timer));
   assert.ok(T.validState(state));
@@ -114,15 +127,79 @@ test("seeding waits for all results; tie-breaks and winner ordering determine th
   qualifier(state, "D", 2, 205);
   assert.equal(T.bracket(state).matches.r1a.ready, false);
   qualifier(state, "C", 3);
+  assert.equal(T.bracket(state).matches.r1a.ready, false);
+  state.weights = { A: 1100, B: 1200, C: 2000, D: 1050 };
+  assert.deepEqual(T.rankings(state).map(entry => entry.team), ["C", "D", "A", "B"]);
+  state.weights.A = 1300;
   assert.deepEqual(T.rankings(state).map(entry => entry.team), ["C", "D", "B", "A"]);
   assert.deepEqual(T.bracket(state).matches.r1a.teams, ["C", "D"]);
   assert.deepEqual(T.bracket(state).matches.r1b.teams, ["B", "A"]);
   play(state, "r1a", "C");
+  state.weights.B = 1350;
+  state.weights.A = 1150;
+  assert.deepEqual(T.seedOrder(state), ["C", "D", "B", "A"]);
   play(state, "r1b", "B", true);
   assert.deepEqual(T.bracket(state).matches.upper.teams, ["B", "C"]);
   assert.equal(T.canReopen(state, "qualification", "A"), false);
   play(state, "upper", "C");
   assert.equal(T.canReopen(state, "elimination", "r1a"), false);
+});
+
+test("qualification compares attack time only at full score and compares grams when full-score times tie", () => {
+  const state = T.emptyState();
+  state.draw = [...T.TEAMS];
+  state.weights = { A: 900, B: 1200, C: 2000, D: 500 };
+  const first = qualifier(state, "A", 0, 100.150);
+  const second = qualifier(state, "B", 0, 100.125);
+  qualifier(state, "C", 3, 110);
+  qualifier(state, "D", 2, 95);
+  fullAttack(first);
+  fullAttack(second);
+  assert.equal(T.totals(state.qualification.A)[0], 388);
+  assert.deepEqual(T.seedOrder(state), ["B", "A", "C", "D"]);
+  first.timer = second.timer;
+  assert.deepEqual(T.seedOrder(state), ["A", "B", "C", "D"]);
+  state.weights.B = 900;
+  assert.equal(T.seedOrder(state), null);
+  assert.equal(T.bracket(state).matches.r1a.ready, false);
+});
+
+test("knockout winner compares combined score, full attack time and grams", () => {
+  const record = T.newRecord(["A", "B"]);
+  const [first, second] = record.rounds;
+  first.timer = finishedClock(130);
+  second.timer = finishedClock(90);
+  const weights = { A: 1000, B: 1200 };
+  second.bonus = true;
+  assert.deepEqual(T.matchDecision(record, weights), { winner: "B", reason: "score" });
+  first.bonus = true;
+  assert.deepEqual(T.matchDecision(record, weights), { winner: "A", reason: "weight" });
+  assert.deepEqual(T.matchDecision(record), { winner: null, reason: "weight-missing" });
+  assert.deepEqual(T.matchDecision(record, { A: 1000, B: 1000 }), { winner: null, reason: "weight-equal" });
+  fullAttack(first);
+  fullAttack(second);
+  assert.deepEqual(T.matchDecision(record, weights), { winner: "B", reason: "time" });
+  first.timer = second.timer;
+  assert.deepEqual(T.matchDecision(record, weights), { winner: "A", reason: "weight" });
+  first.placement[0].blocked = true;
+  second.placement[0].blocked = true;
+  assert.deepEqual(T.totals(record), [388, 388]);
+  first.timer = finishedClock(130);
+  assert.deepEqual(T.matchDecision(record, weights), { winner: "A", reason: "weight" });
+});
+
+test("first-round winners with an equal score advance in weight order and keep their assigned colors", () => {
+  const state = T.emptyState();
+  state.draw = [...T.TEAMS];
+  T.TEAMS.forEach((team, index) => qualifier(state, team, 3 - index));
+  state.weights = { A: 1200, C: 1000 };
+  play(state, "r1a", "A");
+  play(state, "r1b", "C");
+  assert.deepEqual(T.bracket(state).matches.upper.teams, ["C", "A"]);
+  state.elimination.upper = T.newRecord(["C", "A"]);
+  state.weights.A = 850;
+  assert.ok(T.validState(state));
+  assert.deepEqual(T.bracket(state).matches.upper.teams, ["C", "A"]);
 });
 
 test("a saved first-round sheet keeps the legacy matchups", () => {
@@ -137,7 +214,7 @@ test("a saved first-round sheet keeps the legacy matchups", () => {
   assert.equal(T.bracket(state).losses.B, 1);
 });
 
-test("equal scores require a referee choice and exactly two losses eliminate each losing finalist", () => {
+test("saved tie decisions stay compatible and exactly two losses eliminate each losing finalist", () => {
   for (const finalWinner of ["A", "C"]) {
     const state = T.emptyState();
     state.draw = [...T.TEAMS];

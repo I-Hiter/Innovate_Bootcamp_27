@@ -179,6 +179,9 @@
   }
 
   function save(next, restoring = false) {
+    if (!restoring && !next.seedOrder && !Object.keys(state.elimination).length && Object.keys(next.elimination).length) {
+      next.seedOrder = T.seedOrder(state);
+    }
     return sharedMode ? saveShared(next) : saveLocal(next, restoring);
   }
 
@@ -224,10 +227,15 @@
     return [Math.floor(seconds / 60), seconds % 60].map(value => String(value).padStart(2, "0")).join(":");
   }
 
+  function elapsedText(ms) {
+    const fraction = ms % 1000;
+    return clockText(Math.floor(ms / 1000)) + (fraction ? `.${String(fraction).padStart(3, "0")}` : "");
+  }
+
   function timeLabel(round) {
     if (round.timer?.skipped) return "已跳过";
     const elapsed = T.savedTime(round);
-    return elapsed === null ? "—" : clockText(Math.ceil(elapsed / 1000));
+    return elapsed === null ? "—" : elapsedText(elapsed);
   }
 
   function route() {
@@ -361,24 +369,25 @@
           <a href="#qualification"${stage === "qualification" ? ' aria-current="page"' : ""}>排位赛</a>
           <a href="#elimination"${stage === "elimination" ? ' aria-current="page"' : ""}>淘汰赛</a>
         </nav>
-        ${stage === "elimination" ? eliminationSchedule(bracket, rank.length === 4) : qualificationSchedule(rank)}
+        ${stage === "elimination" ? eliminationSchedule(bracket, matches.r1a.ready) : qualificationSchedule(rank)}
       </div>`;
   }
 
   function qualificationSchedule(rank) {
     const draws = state.draw.length ? state.draw : [null, null, null, null];
+    const seeded = Boolean(T.seedOrder(state, rank));
     return `
       <section class="stage" aria-labelledby="qualification-title">
         <div class="stage-head">
           <div><h2 id="qualification-title">排位赛</h2><p>按抽签顺序上场，每队单独进攻一轮。</p></div>
           <div class="stage-actions">
-            ${state.draw.length ? badge(rank.length === 4 ? "排名已确定" : "抽签已完成", "done") : ""}
+            ${state.draw.length ? badge(seeded ? "排名已确定" : rank.length === 4 ? "待区分同分队伍" : "抽签已完成", "done") : ""}
             ${canDraw() ? `<button class="button primary" type="button" data-action="draw">${state.draw.length ? "重新抽签" : "开始抽签"}</button>` : ""}
           </div>
         </div>
         <div class="table-wrap">
           <table class="schedule">
-            <thead><tr><th scope="col">抽签顺序</th><th scope="col">队伍</th><th scope="col">得分</th><th scope="col">比赛用时</th><th scope="col">排名</th><th scope="col">计分表</th></tr></thead>
+            <thead><tr><th scope="col">抽签顺序</th><th scope="col">队伍</th><th scope="col">得分</th><th scope="col">攻方用时</th><th scope="col">车体重量（克）</th><th scope="col">排名</th><th scope="col">计分表</th></tr></thead>
             <tbody>${draws.map((team, index) => {
               const place = rank.findIndex(entry => entry.team === team);
               const entry = rank[place];
@@ -390,13 +399,18 @@
                   : `<span class="team-link muted">${teamMark(team)}${team ? `${team} 队` : "待抽签"}</span>`}</td>
                 <td class="numeric">${entry?.score ?? "—"}</td>
                 <td class="numeric">${record ? timeLabel(record.rounds[0]) : "—"}</td>
-                <td>${rank.length === 4 && entry ? badge(`第 ${place + 1} 名`, "seed") : "—"}</td>
+                <td class="numeric">${team && canEdit() ? `<form class="weight-form" data-weight-team="${team}">
+                  <input type="number" min="1" step="1" inputmode="numeric" value="${state.weights?.[team] ?? ""}" aria-label="${team} 队车体重量（克）">
+                  <button class="button secondary" type="submit" aria-label="保存 ${team} 队重量">保存</button>
+                </form>` : state.weights?.[team] ?? "—"}</td>
+                <td>${seeded && entry ? badge(`第 ${place + 1} 名`, "seed") : "—"}</td>
                 <td>${team && (canEdit() || entry) ? `<a class="text-link" href="${scoreLink("qualification", team)}">${entry ? "查看" : "计分"}</a>` : "—"}</td>
               </tr>`;
             }).join("")}</tbody>
           </table>
         </div>
-        <p class="stage-note">按得分排名，同分者按用时排名，用时相同按车体质量排名。</p>
+        <p class="stage-note">先比得分。同为进攻满分（${T.MAX_ATTACK} 分）时，攻方用时短者优先。其余同分或用时相同，车体较轻者优先。</p>
+        ${!seeded && rank.length === 4 ? '<p class="stage-note">仍有同分队伍无法区分。请核对相关队伍的重量，排位确定后会生成淘汰赛对阵。</p>' : ""}
       </section>`;
   }
 
@@ -490,11 +504,16 @@
 
   function tieControls(record) {
     if (record.teams.length === 1 || record.submitted || !record.rounds.every(round => T.timerFinished(round.timer))) return "";
-    const [redScore, blueScore] = T.totals(record);
-    if (redScore !== blueScore) return "";
-    return `<fieldset class="tie-controls"><legend>双方同分，请裁判确认获胜队伍</legend>
-      ${record.teams.map(team => `<label><input type="radio" name="tie-winner" value="${team}" ${record.tieWinner === team ? "checked" : ""}> ${team} 队</label>`).join("")}
-    </fieldset>`;
+    const { winner, reason } = T.matchDecision(record, state.weights);
+    if (reason === "score") return "";
+    if (reason === "weight-missing") {
+      return '<p class="tie-controls">请先到<a class="text-link" href="#qualification">排位赛</a>登记双方车体重量，再提交成绩。</p>';
+    }
+    if (reason === "weight-equal") {
+      return '<p class="tie-controls">双方车体重量相同，当前无法判定胜负。请核对称重记录。</p>';
+    }
+    const criterion = reason === "time" ? "攻方用时" : "车体重量";
+    return `<p class="tie-controls">按${criterion}判定，${winner} 队获胜。</p>`;
   }
 
   function resultsView() {
@@ -513,7 +532,7 @@
             <dl class="result-stats">
               <div><dt>胜场数</dt><dd>${stats?.wins ?? "—"}</dd></div>
               <div><dt>最高得分</dt><dd>${stats?.highScore ?? "—"}</dd></div>
-              <div><dt>最快完成时间</dt><dd>${stats?.bestTimeMs == null ? "—" : clockText(Math.ceil(stats.bestTimeMs / 1000))}</dd></div>
+              <div><dt>最快完成时间</dt><dd>${stats?.bestTimeMs == null ? "—" : elapsedText(stats.bestTimeMs)}</dd></div>
             </dl>
           </li>`).join("")}
       </ol>
@@ -645,7 +664,8 @@
       };
       if (phase.textContent !== labels[time.phase]) phase.textContent = labels[time.phase];
       const visibleTime = time.phase === "done" ? time.elapsed : time.remaining;
-      value.textContent = time.phase === "skipped" ? "—" : clockText(Math.ceil(visibleTime / 1000));
+      value.textContent = time.phase === "skipped" ? "—" : formal && time.phase === "done"
+        ? elapsedText(visibleTime) : clockText(Math.ceil(visibleTime / 1000));
       value.dataset.phase = time.phase;
       if (record.submitted || !canEdit()) continue;
       const start = !available || active || time.phase !== "idle";
@@ -697,13 +717,14 @@
       return;
     } else if (action === "submit") {
       if (!record.rounds.every(item => T.timerFinished(item.timer))) return;
-      const [red, blue] = T.totals(record);
-      if (red === blue && !record.tieWinner) {
-        tell("双方同分，请先选择裁判确认的获胜队伍。");
-        app.querySelector('[name="tie-winner"]')?.focus();
-        return;
+      if (record.teams.length === 2) {
+        const { winner, reason } = T.matchDecision(record, next.weights);
+        if (!winner) {
+          tell(reason === "weight-missing" ? "请先登记双方车体重量。" : "双方车体同重，暂无法判定胜负。");
+          return;
+        }
+        record.tieWinner = reason === "score" ? null : winner;
       }
-      if (red !== blue) record.tieWinner = null;
       record.submitted = true;
     } else {
       if (!["preparation", "timer"].includes(timerKey)) return;
@@ -968,7 +989,7 @@
         : "将本机赛程和已登记的赛果发布到共享赛事。确定继续吗？";
       if (!window.confirm(message)) return;
       T.settleClocks(previous);
-      if (await save(previous)) {
+      if (await save(previous, true)) {
         selectedRound = 0;
         render();
         tell("已发布本机赛事记录。");
@@ -1004,26 +1025,43 @@
     scoreAction(action, view, control.dataset.stage);
   });
 
+  app.addEventListener("submit", async event => {
+    const form = event.target;
+    const team = form.dataset.weightTeam;
+    if (!team) return;
+    event.preventDefault();
+    if (!canEdit() || !state.draw.includes(team)) return;
+    const input = form.querySelector("input");
+    const grams = input.valueAsNumber;
+    if (input.value !== "" && (!Number.isSafeInteger(grams) || grams <= 0)) {
+      tell("请输入大于零的整数克数。");
+      return;
+    }
+    const weights = { ...state.weights };
+    if (input.value === "") delete weights[team];
+    else weights[team] = grams;
+    if (await save({ ...state, weights })) {
+      render();
+      tell(input.value === "" ? `已清除 ${team} 队车体重量。` : `已保存 ${team} 队车体重量。`);
+    }
+  });
+
   app.addEventListener("change", async event => {
     const input = event.target;
     const view = route();
     const { group, index, field } = input.dataset;
-    if (!canEdit() || !view?.ready || (!group && input.name !== "tie-winner")) return;
+    if (!canEdit() || !view?.ready || !group) return;
     const next = structuredClone(state);
     const record = next[view.kind][view.id] ||= T.newRecord(view.teams);
     if (record.submitted) return;
     const round = record.rounds[selectedRound];
-    if (input.name === "tie-winner") {
-      record.tieWinner = input.value;
-    } else {
-      if (group === "areas") round.areas[index] = input.checked;
-      else if (group === "bonus") round.bonus = input.checked;
-      else round[group][index][field] = field === "multiplier" ? Number(input.value) : input.checked;
-      record.tieWinner = null;
-    }
+    if (group === "areas") round.areas[index] = input.checked;
+    else if (group === "bonus") round.bonus = input.checked;
+    else round[group][index][field] = field === "multiplier" ? Number(input.value) : input.checked;
+    record.tieWinner = null;
     if (await save(next)) {
       if (sharedMode) render();
-      else if (group) refreshScores(record);
+      else refreshScores(record);
     } else {
       render();
     }
