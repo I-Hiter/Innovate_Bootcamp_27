@@ -422,7 +422,7 @@
     return `
       <section class="stage elimination-stage" aria-labelledby="elimination-title">
         <div class="stage-head">
-          <div><h2 id="elimination-title">淘汰赛</h2><p>红方先攻，第二轮攻守交换。两轮总分相同，先比各自攻方用时，再比车体重量。</p></div>
+          <div><h2 id="elimination-title">淘汰赛</h2><p>红方先攻，第二轮攻守交换。<br>两轮总分高者优先。若总分相同，各自攻方用时短者优先，再为重量较轻者优先。</p></div>
           ${champion ? badge(`冠军 · ${champion} 队`, "champion") : badge(seeded ? "对阵已生成" : "等待排位结果", seeded ? "done" : "")}
         </div>
         <div class="bracket-key">
