@@ -112,10 +112,6 @@ main { width: min(100%, 1328px); margin: 0 auto; padding: 22px 24px 46px; }
   flex: none;
   width: clamp(82px, 11vw, 152px);
   height: auto;
-  padding: clamp(6px, .8vw, 10px);
-  border: 1px solid #ffffffcc;
-  border-radius: 8px;
-  background: #fffdf7;
 }
 .hero h1 { margin: 0; font-family: var(--display); font-size: clamp(2.1rem, 4.65vw, 4.25rem); line-height: 1.13; letter-spacing: .015em; }
 .hero h1 span { display: block; white-space: nowrap; }

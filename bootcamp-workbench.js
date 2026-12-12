@@ -352,7 +352,7 @@
           <p class="eyebrow">赛事工作台</p>
           <div class="hero-title">
             <h1 id="event-title"><span>27科创营</span> <span>结营项目</span></h1>
-            <img class="bootcamp-mark" src="assets/bootcamp-logo.png" width="909" height="781" alt="科创训练营 Logo">
+            <img class="bootcamp-mark" src="assets/bootcamp-logo-white.png" width="909" height="781" alt="科创训练营 Logo">
           </div>
           <p class="hero-subtitle">排位赛 / 双败淘汰赛</p>
         </div>
