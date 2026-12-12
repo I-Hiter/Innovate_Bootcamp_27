@@ -1,5 +1,6 @@
 :root {
   color-scheme: light;
+  scrollbar-gutter: stable;
   --ink: #142c3b;
   --muted: #4e6271;
   --line: #d9e2e8;
@@ -14,6 +15,10 @@
   --latin: "Eras Bold ITC", "Segoe UI", system-ui, sans-serif;
   font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
   font-synthesis: none;
+}
+
+@supports not (scrollbar-gutter: stable) {
+  :root { overflow-y: scroll; }
 }
 
 * { box-sizing: border-box; }
