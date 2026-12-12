@@ -34,6 +34,7 @@
   let state = T.emptyState();
   let stored = null;
   let selectedRound = 0;
+  let followLiveRound = true;
   let noticeTimeout;
   let storageIssue = false;
   let pendingDraw = [];
@@ -396,7 +397,7 @@
               const kilograms = grams == null ? null : grams / T.GRAMS_PER_KILOGRAM;
               return `<tr>
                 <td class="order">${String(index + 1).padStart(2, "0")}</td>
-                <td>${team && (canEdit() || entry)
+                <td>${team
                   ? `<a class="team-link" href="${scoreLink("qualification", team)}">${teamMark(team)}<strong>${team} 队</strong></a>`
                   : `<span class="team-link muted">${teamMark(team)}${team ? `${team} 队` : "待抽签"}</span>`}</td>
                 <td class="numeric">${entry?.score ?? "—"}</td>
@@ -406,7 +407,7 @@
                   <button class="button secondary" type="submit" aria-label="保存 ${team} 队重量">保存</button>
                 </form>` : kilograms ?? "—"}</td>
                 <td>${seeded && entry ? badge(`第 ${place + 1} 名`, "seed") : "—"}</td>
-                <td>${team && (canEdit() || entry) ? `<a class="text-link" href="${scoreLink("qualification", team)}">${entry ? "查看" : "计分"}</a>` : "—"}</td>
+                <td>${team ? `<a class="text-link" href="${scoreLink("qualification", team)}">${canEdit() && !entry ? "计分" : "查看"}</a>` : "—"}</td>
               </tr>`;
             }).join("")}</tbody>
           </table>
@@ -544,14 +545,13 @@
 
   function scoreView(view) {
     const back = `<a class="text-link back" href="#${view.kind}">返回赛程</a>`;
-    if (!view.ready) return `${back}<section class="stage empty"><h1>${view.title}</h1><p>赛程准备完成后可填写计分表。</p></section>`;
+    if (!view.ready) return `${back}<section class="stage empty"><h1>${view.title}</h1><p>对阵确定后可查看计分表。</p></section>`;
     const qualifying = view.kind === "qualification";
     const saved = state[view.kind][view.id];
     const readOnly = !canEdit();
-    if (readOnly && !saved?.submitted) {
-      return `${back}<section class="stage empty"><h1>${view.title}</h1><p>裁判登记成绩后，这里会显示赛果。</p></section>`;
-    }
     const record = saved || T.newRecord(view.teams);
+    const secondRound = record.rounds[1];
+    if (readOnly && followLiveRound) selectedRound = secondRound?.preparation || secondRound?.timer ? 1 : 0;
     const round = record.rounds[selectedRound];
     const score = T.roundScore(round);
     const totals = T.totals(record);
@@ -559,10 +559,12 @@
     const defender = qualifying ? null : record.teams[1 - selectedRound];
     const allTimed = record.rounds.every(item => T.timerFinished(item.timer));
     const mayReopen = T.canReopen(state, view.kind, view.id);
+    const progress = record.submitted ? badge("成绩已登记", "done")
+      : badge(readOnly ? saved ? "计分中" : "待比赛" : "裁判计分", "ready");
     return `
       <section class="score-heading">
         ${back}
-        <div class="score-title"><h1>${view.title}</h1>${record.submitted ? badge("成绩已登记", "done") : badge("裁判计分", "ready")}</div>
+        <div class="score-title"><h1>${view.title}</h1>${progress}${readOnly ? badge("观众只读") : ""}</div>
         <p>${qualifying ? "单队进攻 · 一轮决出排位成绩" : `${record.teams[0]} 队（红）对 ${record.teams[1]} 队（蓝） · 两轮攻守交换`}</p>
       </section>
       <div class="score-layout">
@@ -598,7 +600,7 @@
               ${teamMark(team, qualifying ? "" : index === 0 ? "red" : "blue")}
               <span>${team} 队总分</span><strong data-points="total-${index}">${totals[index]}</strong>
             </div>`).join("")}
-            <div id="tie-controls">${tieControls(record)}</div>
+            <div id="tie-controls">${readOnly ? "" : tieControls(record)}</div>
             ${readOnly ? "" : record.submitted
               ? mayReopen ? '<button class="button secondary full" type="button" data-action="reopen">更正成绩</button>'
                 : '<p class="aside-note">后续场次已开始登记，这场成绩已锁定。</p>'
@@ -960,6 +962,7 @@
     const view = route();
     if (action === "round" && view?.ready) {
       selectedRound = Number(control.dataset.round);
+      if (!canEdit()) followLiveRound = false;
       render();
       app.querySelector(`[data-round="${selectedRound}"]`)?.focus();
       return;
@@ -1107,6 +1110,7 @@
   function navigate() {
     const usingStageTabs = Boolean(document.activeElement?.closest(".schedule-tabs"));
     selectedRound = 0;
+    followLiveRound = true;
     render();
     if (["#elimination", "#qualification"].includes(location.hash)) {
       document.querySelector("#schedule-stages")?.scrollIntoView();

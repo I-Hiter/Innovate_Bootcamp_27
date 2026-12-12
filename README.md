@@ -24,7 +24,7 @@
 
 ## 静态网站
 
-GitHub Pages 从 `main` 分支根目录发布。共享模式使用 Supabase 的实时订阅，也会定期重新读取赛果。观众只接收确认的抽签和已登记的成绩；未登记的计分和正在运行的计时只在裁判端显示。用已授权的裁判账号在原来的浏览器登录后，可点击「导入本机赛果」迁移此前的记录。
+GitHub Pages 从 `main` 分支根目录发布。共享模式使用 Supabase 的实时订阅，也会定期重新读取赛况。抽签或对阵确定后，观众可打开各场计分表，实时查看计分明细、准备倒计时和正式比赛计时。观众页面为只读，裁判提交成绩后才更新排名和晋级。用已授权的裁判账号在原来的浏览器登录后，可点击「导入本机赛果」迁移此前的记录。
 
 首次部署到新的 Supabase 项目时，依次执行 `supabase/migrations` 下的迁移。在 Auth 中创建并确认裁判账号，然后将裁判的 User UID 加入 `public.bootcamp_referees`。在 `bootcamp-live-config.js` 中设置项目 URL、公开的 Publishable key，并设定 `enabled: true`。将 `enabled` 设为 `false` 可以使用独立的本机计分模式，适合本地演练。
 
