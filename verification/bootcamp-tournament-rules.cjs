@@ -145,11 +145,11 @@ test("seeding waits for all results; tie-breaks and winner ordering determine th
   assert.equal(T.canReopen(state, "elimination", "r1a"), false);
 });
 
-test("qualification compares attack time only at full score and compares grams when full-score times tie", () => {
+test("qualification compares whole seconds at full score and weighs teams tied to the second", () => {
   const state = T.emptyState();
   state.draw = [...T.TEAMS];
   state.weights = { A: 900, B: 1200, C: 2000, D: 500 };
-  const first = qualifier(state, "A", 0, 100.150);
+  const first = qualifier(state, "A", 0, 101.150);
   const second = qualifier(state, "B", 0, 100.125);
   qualifier(state, "C", 3, 110);
   qualifier(state, "D", 2, 95);
@@ -157,7 +157,8 @@ test("qualification compares attack time only at full score and compares grams w
   fullAttack(second);
   assert.equal(T.totals(state.qualification.A)[0], 388);
   assert.deepEqual(T.seedOrder(state), ["B", "A", "C", "D"]);
-  first.timer = second.timer;
+  first.timer = finishedClock(100.150);
+  assert.equal(T.officialSeconds(T.savedTime(first)), 101);
   assert.deepEqual(T.seedOrder(state), ["A", "B", "C", "D"]);
   state.weights.B = 900;
   assert.equal(T.seedOrder(state), null);
@@ -175,7 +176,8 @@ test("knockout winner compares combined score, each team's attack time and weigh
   first.bonus = true;
   assert.deepEqual(T.totals(record), [50, 50]);
   assert.deepEqual(T.matchDecision(record), { winner: "B", reason: "time" });
-  first.timer = second.timer;
+  first.timer = finishedClock(90.250);
+  second.timer = finishedClock(90.125);
   assert.deepEqual(T.matchDecision(record, weights), { winner: "A", reason: "weight" });
   assert.deepEqual(T.matchDecision(record), { winner: null, reason: "weight-missing" });
   assert.deepEqual(T.matchDecision(record, { A: 1000, B: 1000 }), { winner: null, reason: "weight-equal" });

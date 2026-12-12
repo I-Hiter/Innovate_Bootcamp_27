@@ -228,15 +228,10 @@
     return [Math.floor(seconds / 60), seconds % 60].map(value => String(value).padStart(2, "0")).join(":");
   }
 
-  function elapsedText(ms) {
-    const fraction = ms % 1000;
-    return clockText(Math.floor(ms / 1000)) + (fraction ? `.${String(fraction).padStart(3, "0")}` : "");
-  }
-
   function timeLabel(round) {
     if (round.timer?.skipped) return "已跳过";
-    const elapsed = T.savedTime(round);
-    return elapsed === null ? "—" : elapsedText(elapsed);
+    const seconds = T.officialSeconds(T.savedTime(round));
+    return seconds === null ? "—" : clockText(seconds);
   }
 
   function route() {
@@ -424,7 +419,7 @@
       <section class="stage elimination-stage" aria-labelledby="elimination-title">
         <div class="stage-head">
           <div><h2 id="elimination-title">淘汰赛</h2><p>红方先攻，第二轮攻守交换。<br>两轮总分高者优先。若总分相同，各自攻方用时短者优先，再为重量较轻者优先。</p></div>
-          ${champion ? badge(`冠军 · ${champion} 队`, "champion") : badge(seeded ? "对阵已生成" : "等待排位结果", seeded ? "done" : "")}
+          ${champion ? "" : badge(seeded ? "对阵已生成" : "等待排位结果", seeded ? "done" : "")}
         </div>
         <div class="bracket-key">
           <span class="win-line">WIN</span><span class="loss-line">LOSS</span><span class="bracket-scroll-hint">左右滑动查看完整对阵</span>
@@ -535,7 +530,7 @@
             <dl class="result-stats">
               <div><dt>胜场数</dt><dd>${stats?.wins ?? "—"}</dd></div>
               <div><dt>最高得分</dt><dd>${stats?.highScore ?? "—"}</dd></div>
-              <div><dt>最快完成时间</dt><dd>${stats?.bestTimeMs == null ? "—" : elapsedText(stats.bestTimeMs)}</dd></div>
+              <div><dt>最快完成时间</dt><dd>${stats?.bestTimeMs == null ? "—" : clockText(T.officialSeconds(stats.bestTimeMs))}</dd></div>
             </dl>
           </li>`).join("")}
       </ol>
@@ -565,7 +560,7 @@
       <section class="score-heading">
         ${back}
         <div class="score-title"><h1>${view.title}</h1>${progress}${readOnly ? badge("观众只读") : ""}</div>
-        <p>${qualifying ? "单队进攻 · 一轮决出排位成绩" : `${record.teams[0]} 队（红）对 ${record.teams[1]} 队（蓝） · 两轮攻守交换`}</p>
+        <p>${qualifying ? "单队进攻 · 一轮决出排位成绩" : `${record.teams[0]}队对${record.teams[1]}队`}</p>
       </section>
       <div class="score-layout">
         <div class="score-panel">
@@ -668,9 +663,9 @@
       };
       if (phase.textContent !== labels[time.phase]) phase.textContent = labels[time.phase];
       const visibleTime = time.phase === "done" ? time.elapsed : time.remaining;
-      value.textContent = time.phase === "skipped" ? "—" : formal && time.phase === "done"
-        ? elapsedText(visibleTime) : clockText(Math.ceil(visibleTime / 1000));
+      value.textContent = time.phase === "skipped" ? "—" : clockText(T.officialSeconds(visibleTime));
       value.dataset.phase = time.phase;
+      block.dataset.phase = time.phase;
       if (record.submitted || !canEdit()) continue;
       const start = !available || active || time.phase !== "idle";
       const skip = !available || !["idle", "running"].includes(time.phase);
@@ -744,7 +739,7 @@
         } else if (action === "skip") {
           round[timerKey] = { startAt: null, elapsedMs: null, skipped: true };
         } else if (action === "finish" && formal && timer) {
-          timer.elapsedMs = T.clock(timer, T.RACE_MS, now).elapsed;
+          timer.elapsedMs = T.officialSeconds(T.clock(timer, T.RACE_MS, now).elapsed) * 1000;
         } else {
           return;
         }

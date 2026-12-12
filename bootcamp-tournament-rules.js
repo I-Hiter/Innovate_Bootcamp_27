@@ -101,18 +101,23 @@
     return round.timer?.elapsedMs ?? null;
   }
 
+  function officialSeconds(elapsedMs) {
+    return elapsedMs == null ? null : Math.ceil(elapsedMs / 1000);
+  }
+
   function performances(record, weights = {}) {
     const scores = totals(record);
     return record.teams.map((team, index) => ({
       team,
       score: scores[index],
-      elapsedMs: savedTime(record.rounds[index]),
+      seconds: officialSeconds(savedTime(record.rounds[index])),
       grams: weights[team] ?? null,
     }));
   }
 
   function compareAttackTime(a, b) {
-    return (a.elapsedMs ?? RACE_MS + 1) - (b.elapsedMs ?? RACE_MS + 1);
+    const skipped = RACE_MS / 1000 + 1;
+    return (a.seconds ?? skipped) - (b.seconds ?? skipped);
   }
 
   function compareQualificationScore(a, b) {
@@ -133,8 +138,7 @@
       state.seedOrder.indexOf(a.team) - state.seedOrder.indexOf(b.team));
     if (Object.keys(state.elimination).length) {
       // Pre-upgrade brackets already used whole-second time and draw order for seeding.
-      const oldSeconds = entry => entry.elapsedMs === null ? RACE_MS / 1000 + 1 : Math.ceil(entry.elapsedMs / 1000);
-      return entries.sort((a, b) => b.score - a.score || oldSeconds(a) - oldSeconds(b) || a.order - b.order);
+      return entries.sort((a, b) => b.score - a.score || compareAttackTime(a, b) || a.order - b.order);
     }
     return entries.sort((a, b) => compareQualificationScore(a, b)
       || (a.grams ?? Number.POSITIVE_INFINITY) - (b.grams ?? Number.POSITIVE_INFINITY)
@@ -361,7 +365,7 @@
 
   const tournament = {
     TEAMS, PREP_MS, RACE_MS, GRAMS_PER_KILOGRAM, PICKUP, PLACEMENT, MULTIPLIERS, MAX_ATTACK, MATCHES,
-    emptyState, drawTeams, newRecord, resetScores, roundScore, totals, clock, savedTime, rankings,
+    emptyState, drawTeams, newRecord, resetScores, roundScore, totals, clock, savedTime, officialSeconds, rankings,
     seedOrder, matchDecision, bracket, standings, canReopen, runningClocks, settleClocks, timerFinished, upgradeState, validState,
   };
   if (typeof module === "object") module.exports = tournament;

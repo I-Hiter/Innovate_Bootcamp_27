@@ -29,7 +29,7 @@
     formats.setAttribute("count", "1");
     const format = append(formats, "numFmt");
     format.setAttribute("numFmtId", "164");
-    format.setAttribute("formatCode", "[m]:ss.000");
+    format.setAttribute("formatCode", "[m]:ss");
 
     const definitions = elements(styles, "cellXfs")[0];
     function addDurationStyle(base) {
@@ -126,9 +126,9 @@
       formula(`A${18 + offset}`, score.attack);
       formula(`G${18 + offset}`, score.defense);
 
-      const elapsed = T.savedTime(round);
+      const seconds = T.officialSeconds(T.savedTime(round));
       value(`K${2 + index}`, team(index));
-      value(`M${2 + index}`, round.timer?.skipped ? "已跳过" : elapsed / 86400000, timeStyle);
+      value(`M${2 + index}`, round.timer?.skipped ? "已跳过" : seconds === null ? null : seconds / 86400, timeStyle);
     });
     const totals = T.totals(record);
     formula("L2", totals[0], qualifying ? "A18" : undefined);

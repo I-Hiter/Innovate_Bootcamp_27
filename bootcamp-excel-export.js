@@ -5,7 +5,7 @@
   const T = window.Tournament;
 
   function duration(ms) {
-    return ms == null ? null : { t: "n", v: ms / 86400000, z: "[m]:ss.000" };
+    return ms == null ? null : { t: "n", v: T.officialSeconds(ms) / 86400, z: "[m]:ss" };
   }
 
   function officialTime(round) {
