@@ -276,7 +276,7 @@
 
   function previewDraw() {
     pendingDraw = T.drawTeams();
-    drawPreview.innerHTML = pendingDraw.map(team => `<li>${teamMark(team)}<strong>${teamLabel(team)}</strong></li>`).join("");
+    drawPreview.innerHTML = pendingDraw.map(team => `<li>${teamMark(team)}<strong class="team-name-text">${teamLabel(team)}</strong></li>`).join("");
   }
 
   function matchCard(match, shortTitle) {
@@ -289,7 +289,7 @@
       ${teams.map((team, index) => `
         <div class="match-team ${outcome?.winner.team === team && team ? "match-winner" : ""}">
           ${teamMark(team, index === 0 ? "red" : "blue")}
-          <span class="match-name">${team ? teamLabel(team) : sources[id][index]}</span>
+          <span class="match-name team-name-text">${team ? teamLabel(team) : sources[id][index]}</span>
           ${outcome?.winner.team === team && team ? badge("胜", "done") : ""}
           <strong>${scores[index] ?? "—"}</strong>
         </div>`).join("")}`;
@@ -410,7 +410,7 @@
               return `<tr>
                 <td class="order">${String(index + 1).padStart(2, "0")}</td>
                 <td>${team
-                  ? `<a class="team-link" href="${scoreLink("qualification", team)}">${teamMark(team)}<strong>${teamLabel(team)}</strong></a>`
+                  ? `<a class="team-link" href="${scoreLink("qualification", team)}">${teamMark(team)}<strong class="team-name-text">${teamLabel(team)}</strong></a>`
                   : `<span class="team-link muted">${teamMark(team)}待抽签</span>`}</td>
                 <td class="numeric">${entry?.score ?? "—"}</td>
                 <td class="numeric">${record ? timeLabel(record.rounds[0]) : "—"}</td>
@@ -462,7 +462,8 @@
         <div class="losses" aria-label="各队淘汰赛胜负">
           ${T.TEAMS.map(team => {
             const eliminated = team !== runnerUp && losses[team] >= 2;
-            return `<span class="${eliminated ? "eliminated" : ""}">${teamLabel(team)} <strong>${wins[team]} 胜 ${losses[team]} 负</strong>${eliminated ? " · 淘汰" : ""}</span>`;
+            return `<span class="${eliminated ? "eliminated" : ""}"><span class="team-name-text">${teamLabel(team)}</span>
+              <strong>${wins[team]} 胜 ${losses[team]} 负</strong>${eliminated ? "<span>· 淘汰</span>" : ""}</span>`;
           }).join("")}
         </div>
       </section>`;
@@ -543,7 +544,7 @@
         ${placements.map(({ place, team, stats }) => `
           <li class="result-card" data-place="${place}">
             <div class="result-place"><span>${String(place).padStart(2, "0")}</span>${titles[place - 1]}</div>
-            <h2>${teamMark(team)}${team ? teamLabel(team) : "待决出"}</h2>
+            <h2>${teamMark(team)}<span class="team-name-text">${team ? teamLabel(team) : "待决出"}</span></h2>
             <dl class="result-stats">
               <div><dt>胜场数</dt><dd>${stats?.wins ?? "—"}</dd></div>
               <div><dt>最高得分</dt><dd>${stats?.highScore ?? "—"}</dd></div>
@@ -584,12 +585,12 @@
           <div class="round-selector" aria-label="比赛轮次">
             ${record.rounds.map((item, index) => `<button type="button" data-action="round" data-round="${index}"
               aria-pressed="${selectedRound === index}" ${index === 1 && !T.timerFinished(record.rounds[0].timer) && !item.preparation ? "disabled" : ""}>
-              <span>第 ${index + 1} 轮</span><strong>${teamLabel(record.teams[index])}进攻</strong><small>${timeLabel(item)}</small>
+              <span>第 ${index + 1} 轮</span><strong class="team-name-text">${teamLabel(record.teams[index])}进攻</strong><small>${timeLabel(item)}</small>
             </button>`).join("")}
           </div>
           <div class="round-teams">
-            <span>${teamMark(attacker, qualifying ? "" : selectedRound ? "blue" : "red")} 攻方 · ${teamLabel(attacker)}</span>
-            ${defender ? `<span>${teamMark(defender, selectedRound ? "red" : "blue")} 守方 · ${teamLabel(defender)}</span>` : ""}
+            <span>${teamMark(attacker, qualifying ? "" : selectedRound ? "blue" : "red")} <span class="team-name-text">攻方 · ${teamLabel(attacker)}</span></span>
+            ${defender ? `<span>${teamMark(defender, selectedRound ? "red" : "blue")} <span class="team-name-text">守方 · ${teamLabel(defender)}</span></span>` : ""}
           </div>
           ${scoreChecks(round, score, record.submitted || readOnly, qualifying)}
         </div>
@@ -610,7 +611,7 @@
               ${qualifying ? "" : `<span>本轮守方 <strong data-points="defense">${score.defense}</strong></span>`}</div>
             ${record.teams.map((team, index) => `<div class="team-total">
               ${teamMark(team, qualifying ? "" : index === 0 ? "red" : "blue")}
-              <span>${teamLabel(team)}总分</span><strong data-points="total-${index}">${totals[index]}</strong>
+              <span class="team-name-text">${teamLabel(team)}总分</span><strong data-points="total-${index}">${totals[index]}</strong>
             </div>`).join("")}
             <div id="tie-controls">${readOnly ? "" : tieControls(record)}</div>
             ${readOnly ? "" : record.submitted

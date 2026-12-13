@@ -23,6 +23,8 @@ test("team names are optional, survive an event reset, and stay tied to their te
   assert.equal(T.teamName(state, "A"), '银河 <A> & "翼"');
   assert.equal(T.validState({ ...reset, teamNames: { E: "无效" } }), false);
   assert.equal(T.validState({ ...reset, teamNames: { A: " ".repeat(30) } }), false);
+  assert.ok(T.validState({ ...reset, teamNames: { A: "队".repeat(48) } }));
+  assert.equal(T.validState({ ...reset, teamNames: { A: "队".repeat(49) } }), false);
 });
 
 function qualifier(state, team, areas, seconds = 240) {

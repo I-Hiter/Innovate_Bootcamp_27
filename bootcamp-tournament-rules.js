@@ -2,7 +2,7 @@
   "use strict";
 
   const TEAMS = ["A", "B", "C", "D"];
-  const TEAM_NAME_LIMIT = 24;
+  const TEAM_NAME_LIMIT = 48;
   const PREP_MS = 60_000;
   const RACE_MS = 240_000;
   const GRAMS_PER_KILOGRAM = 1000;
