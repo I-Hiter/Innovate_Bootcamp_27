@@ -2,6 +2,7 @@
   "use strict";
 
   const TEAMS = ["A", "B", "C", "D"];
+  const TEAM_NAME_LIMIT = 24;
   const PREP_MS = 60_000;
   const RACE_MS = 240_000;
   const GRAMS_PER_KILOGRAM = 1000;
@@ -22,6 +23,23 @@
 
   function emptyState() {
     return { version: 2, draw: [], qualification: {}, elimination: {} };
+  }
+
+  function resetEvent(state) {
+    return { ...emptyState(), teamNames: { ...state.teamNames } };
+  }
+
+  function defaultTeamName(team) {
+    return team + "队";
+  }
+
+  function teamName(state, team) {
+    return state.teamNames?.[team] ?? defaultTeamName(team);
+  }
+
+  function validTeamName(name) {
+    return typeof name === "string" && name.length > 0 && name.length <= TEAM_NAME_LIMIT
+      && name === name.trim() && !/[\p{Cc}\p{Cs}\uFFFE\uFFFF]/u.test(name);
   }
 
   function drawTeams(random = Math.random) {
@@ -345,6 +363,8 @@
     }
     if (!Object.entries(state.qualification).every(([team, record]) =>
       state.draw.includes(team) && validRecord(record, [team]))) return false;
+    if (state.teamNames !== undefined && (!map(state.teamNames) || !Object.entries(state.teamNames).every(([team, name]) =>
+      TEAMS.includes(team) && validTeamName(name)))) return false;
     if (state.weights !== undefined && (!map(state.weights) || !Object.entries(state.weights).every(([team, grams]) =>
       state.draw.includes(team) && Number.isSafeInteger(grams) && grams > 0))) return false;
     if (state.seedOrder !== undefined && (!list(state.seedOrder, TEAMS.length)
@@ -364,8 +384,8 @@
   }
 
   const tournament = {
-    TEAMS, PREP_MS, RACE_MS, GRAMS_PER_KILOGRAM, PICKUP, PLACEMENT, MULTIPLIERS, MAX_ATTACK, MATCHES,
-    emptyState, drawTeams, newRecord, resetScores, roundScore, totals, clock, savedTime, officialSeconds, rankings,
+    TEAMS, TEAM_NAME_LIMIT, PREP_MS, RACE_MS, GRAMS_PER_KILOGRAM, PICKUP, PLACEMENT, MULTIPLIERS, MAX_ATTACK, MATCHES,
+    emptyState, resetEvent, defaultTeamName, teamName, validTeamName, drawTeams, newRecord, resetScores, roundScore, totals, clock, savedTime, officialSeconds, rankings,
     seedOrder, matchDecision, bracket, standings, canReopen, runningClocks, settleClocks, timerFinished, upgradeState, validState,
   };
   if (typeof module === "object") module.exports = tournament;

@@ -45,7 +45,7 @@
     return { summary: addDurationStyle(0), detail: addDurationStyle(templateTimeStyle) };
   }
 
-  function fillDetail(sheet, { record, winner }, timeStyle) {
+  function fillDetail(sheet, { record, winner }, timeStyle, teamName) {
     const qualifying = record.rounds.length === 1;
     if (qualifying) {
       elements(sheet, "dimension")[0].setAttribute("ref", "A1:M18");
@@ -99,7 +99,7 @@
     }
 
     const total = values => values.reduce((sum, points) => sum + points, 0);
-    const team = index => `${record.teams[index]} 队`;
+    const team = index => teamName(record.teams[index]);
     value("M1", "正式用时");
     record.rounds.forEach((round, index) => {
       const offset = index * 18;
@@ -138,12 +138,12 @@
       formula("L3", totals[1]);
       if (winner) {
         value("K4", "胜方");
-        value("L4", `${winner} 队`);
+        value("L4", teamName(winner));
       }
     }
   }
 
-  function write(book, details) {
+  function write(book, details, teamName) {
     const options = { bookType: "xlsx", type: "base64", compression: true };
     if (!details.length) return Excel.write(book, options);
     const summaries = book.SheetNames.length;
@@ -173,7 +173,7 @@
     }
     details.forEach((detail, index) => {
       const sheet = worksheet.cloneNode(true);
-      fillDetail(sheet, detail, time.detail);
+      fillDetail(sheet, detail, time.detail, teamName);
       replace(`xl/worksheets/sheet${summaries + index + 1}.xml`, serializer.serializeToString(sheet));
     });
     return Excel.CFB.write(zip, { fileType: "zip", type: "base64", compression: true });

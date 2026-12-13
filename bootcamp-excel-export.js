@@ -13,10 +13,6 @@
     return round.timer?.skipped ? "已跳过" : duration(T.savedTime(round));
   }
 
-  function teamName(team) {
-    return team ? `${team} 队` : "待定";
-  }
-
   function addSheet(book, name, headers, rows, widths) {
     const sheet = Excel.utils.aoa_to_sheet([headers, ...rows]);
     sheet["!cols"] = widths.map(wch => ({ wch }));
@@ -27,6 +23,7 @@
 
   function write(state) {
     const book = Excel.utils.book_new();
+    const teamName = team => team ? T.teamName(state, team) : "待定";
     const rank = T.rankings(state);
     const seeded = Boolean(T.seedOrder(state, rank));
     const { matches, losses } = T.bracket(state);
@@ -74,7 +71,7 @@
       const { record, outcome } = matches[id];
       if (outcome) details.push({ name: `${index + 1} · ${title}`, record, winner: outcome.winner.team });
     });
-    return window.BootcampScoreSheetExport.write(book, details);
+    return window.BootcampScoreSheetExport.write(book, details, teamName);
   }
 
   window.BootcampExcelExport = { write };

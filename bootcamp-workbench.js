@@ -14,14 +14,14 @@
   const drawPreview = document.querySelector("#draw-preview");
   const resetDialog = document.querySelector("#reset-dialog");
   const resetFeedback = resetDialog.querySelector("#reset-feedback");
-  const resetExport = resetDialog.querySelector('[data-action="backup-before-reset"]');
+  const resetCancel = resetDialog.querySelector('[data-action="cancel-reset"]');
   const resetConfirm = resetDialog.querySelector('[data-action="confirm-reset"]');
-  const resetExcel = resetDialog.querySelector('[data-action="excel-before-reset"]');
   const exportDialog = document.querySelector("#export-dialog");
   const exportFeedback = document.querySelector("#export-feedback");
   const judgeDialog = document.querySelector("#judge-dialog");
   const judgeForm = document.querySelector("#judge-form");
   const judgeFeedback = document.querySelector("#judge-feedback");
+  const htmlEntities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   const sources = {
     r1a: ["排位第 1", "排位第 2"],
     r1b: ["排位第 3", "排位第 4"],
@@ -237,7 +237,7 @@
   function route() {
     const [, stage, id] = location.hash.match(/^#score\/(q|e)\/([a-zA-Z0-9]+)$/) || [];
     if (stage === "q" && T.TEAMS.includes(id)) {
-      return { kind: "qualification", id, teams: [id], ready: state.draw.includes(id), title: `${id} 队排位赛` };
+      return { kind: "qualification", id, teams: [id], ready: state.draw.includes(id), title: `${teamLabel(id)}排位赛` };
     }
     if (stage === "e" && T.MATCHES.some(match => match.id === id)) {
       const { ready, teams } = T.bracket(state).matches[id];
@@ -265,6 +265,10 @@
     return `<span class="team-mark ${color}" aria-hidden="true">${team || "–"}</span>`;
   }
 
+  function teamLabel(team) {
+    return T.teamName(state, team).replace(/[&<>"']/g, character => htmlEntities[character]);
+  }
+
   function badge(label, style = "") {
     return `<span class="badge ${style}">${label}</span>`;
   }
@@ -275,7 +279,7 @@
 
   function previewDraw() {
     pendingDraw = T.drawTeams();
-    drawPreview.innerHTML = pendingDraw.map(team => `<li>${teamMark(team)}<strong>${team} 队</strong></li>`).join("");
+    drawPreview.innerHTML = pendingDraw.map(team => `<li>${teamMark(team)}<strong>${teamLabel(team)}</strong></li>`).join("");
   }
 
   function matchCard(match, shortTitle) {
@@ -288,12 +292,12 @@
       ${teams.map((team, index) => `
         <div class="match-team ${outcome?.winner.team === team && team ? "match-winner" : ""}">
           ${teamMark(team, index === 0 ? "red" : "blue")}
-          <span class="match-name">${team ? `${team} 队` : sources[id][index]}</span>
+          <span class="match-name">${team ? teamLabel(team) : sources[id][index]}</span>
           ${outcome?.winner.team === team && team ? badge("胜", "done") : ""}
           <strong>${scores[index] ?? "—"}</strong>
         </div>`).join("")}`;
     return ready
-      ? `<a data-match="${id}" class="match-card interactive" href="${scoreLink("elimination", id)}" aria-label="${shortTitle}，${teams[0]} 队对 ${teams[1]} 队，${outcome ? "查看计分" : "打开计分表"}">${body}</a>`
+      ? `<a data-match="${id}" class="match-card interactive" href="${scoreLink("elimination", id)}" aria-label="${shortTitle}，${teamLabel(teams[0])} 对 ${teamLabel(teams[1])}，${outcome ? "查看计分" : "打开计分表"}">${body}</a>`
       : `<div data-match="${id}" class="match-card pending">${body}</div>`;
   }
 
@@ -366,7 +370,23 @@
           <a href="#elimination"${stage === "elimination" ? ' aria-current="page"' : ""}>淘汰赛</a>
         </nav>
         ${stage === "elimination" ? eliminationSchedule(bracket, matches.r1a.ready) : qualificationSchedule(rank)}
-      </div>`;
+      </div>
+      ${canEdit() ? teamNamesPanel() : ""}`;
+  }
+
+  function teamNamesPanel() {
+    return `<section class="stage team-names-panel" aria-labelledby="team-names-title">
+      <div class="stage-head"><h2 id="team-names-title">队名设置</h2></div>
+      <div class="team-names-grid">${T.TEAMS.map(team => `
+        <form class="team-name-form" data-name-team="${team}">
+          <label for="team-name-${team}">${team} 队</label>
+          <input id="team-name-${team}" name="teamName" value="${teamLabel(team)}" maxlength="${T.TEAM_NAME_LIMIT}" required>
+          <div class="team-name-actions">
+            <button type="submit" class="button primary" aria-label="保存 ${team} 队队名">保存</button>
+            <button type="button" class="button secondary" data-action="reset-team-name" data-team="${team}" aria-label="恢复 ${team} 队默认队名">恢复默认</button>
+          </div>
+        </form>`).join("")}</div>
+    </section>`;
   }
 
   function qualificationSchedule(rank) {
@@ -393,13 +413,13 @@
               return `<tr>
                 <td class="order">${String(index + 1).padStart(2, "0")}</td>
                 <td>${team
-                  ? `<a class="team-link" href="${scoreLink("qualification", team)}">${teamMark(team)}<strong>${team} 队</strong></a>`
-                  : `<span class="team-link muted">${teamMark(team)}${team ? `${team} 队` : "待抽签"}</span>`}</td>
+                  ? `<a class="team-link" href="${scoreLink("qualification", team)}">${teamMark(team)}<strong>${teamLabel(team)}</strong></a>`
+                  : `<span class="team-link muted">${teamMark(team)}待抽签</span>`}</td>
                 <td class="numeric">${entry?.score ?? "—"}</td>
                 <td class="numeric">${record ? timeLabel(record.rounds[0]) : "—"}</td>
                 <td class="numeric">${team && canEdit() ? `<form class="weight-form" data-weight-team="${team}">
-                  <input type="number" min="0.001" step="0.001" inputmode="decimal" value="${kilograms ?? ""}" aria-label="${team} 队车体重量（kg）">
-                  <button class="button secondary" type="submit" aria-label="保存 ${team} 队重量">保存</button>
+                  <input type="number" min="0.001" step="0.001" inputmode="decimal" value="${kilograms ?? ""}" aria-label="${teamLabel(team)}车体重量（kg）">
+                  <button class="button secondary" type="submit" aria-label="保存${teamLabel(team)}重量">保存</button>
                 </form>` : kilograms ?? "—"}</td>
                 <td>${seeded && entry ? badge(`第 ${place + 1} 名`, "seed") : "—"}</td>
                 <td>${team ? `<a class="text-link" href="${scoreLink("qualification", team)}">${canEdit() && !entry ? "计分" : "查看"}</a>` : "—"}</td>
@@ -445,7 +465,7 @@
         <div class="losses" aria-label="各队淘汰赛胜负">
           ${T.TEAMS.map(team => {
             const eliminated = team !== runnerUp && losses[team] >= 2;
-            return `<span class="${eliminated ? "eliminated" : ""}">${team} 队 <strong>${wins[team]} 胜 ${losses[team]} 负</strong>${eliminated ? " · 淘汰" : ""}</span>`;
+            return `<span class="${eliminated ? "eliminated" : ""}">${teamLabel(team)} <strong>${wins[team]} 胜 ${losses[team]} 负</strong>${eliminated ? " · 淘汰" : ""}</span>`;
           }).join("")}
         </div>
       </section>`;
@@ -511,7 +531,7 @@
       return '<p class="tie-controls">双方车体重量相同，当前无法判定胜负。请核对称重记录。</p>';
     }
     const criterion = reason === "time" ? "攻方用时" : "车体重量";
-    return `<p class="tie-controls">按${criterion}判定，${winner} 队获胜。</p>`;
+    return `<p class="tie-controls">按${criterion}判定，${teamLabel(winner)}获胜。</p>`;
   }
 
   function resultsView() {
@@ -526,7 +546,7 @@
         ${placements.map(({ place, team, stats }) => `
           <li class="result-card" data-place="${place}">
             <div class="result-place"><span>${String(place).padStart(2, "0")}</span>${titles[place - 1]}</div>
-            <h2>${teamMark(team)}${team ? `${team} 队` : "待决出"}</h2>
+            <h2>${teamMark(team)}${team ? teamLabel(team) : "待决出"}</h2>
             <dl class="result-stats">
               <div><dt>胜场数</dt><dd>${stats?.wins ?? "—"}</dd></div>
               <div><dt>最高得分</dt><dd>${stats?.highScore ?? "—"}</dd></div>
@@ -560,19 +580,19 @@
       <section class="score-heading">
         ${back}
         <div class="score-title"><h1>${view.title}</h1>${progress}${readOnly ? badge("观众只读") : ""}</div>
-        <p>${qualifying ? "单队进攻 · 一轮决出排位成绩" : `${record.teams[0]}队对${record.teams[1]}队`}</p>
+        <p>${qualifying ? "单队进攻 · 一轮决出排位成绩" : `${teamLabel(record.teams[0])}对${teamLabel(record.teams[1])}`}</p>
       </section>
       <div class="score-layout">
         <div class="score-panel">
           <div class="round-selector" aria-label="比赛轮次">
             ${record.rounds.map((item, index) => `<button type="button" data-action="round" data-round="${index}"
               aria-pressed="${selectedRound === index}" ${index === 1 && !T.timerFinished(record.rounds[0].timer) && !item.preparation ? "disabled" : ""}>
-              <span>第 ${index + 1} 轮</span><strong>${record.teams[index]} 队进攻</strong><small>${timeLabel(item)}</small>
+              <span>第 ${index + 1} 轮</span><strong>${teamLabel(record.teams[index])}进攻</strong><small>${timeLabel(item)}</small>
             </button>`).join("")}
           </div>
           <div class="round-teams">
-            <span>${teamMark(attacker, qualifying ? "" : selectedRound ? "blue" : "red")} 攻方 · ${attacker} 队</span>
-            ${defender ? `<span>${teamMark(defender, selectedRound ? "red" : "blue")} 守方 · ${defender} 队</span>` : ""}
+            <span>${teamMark(attacker, qualifying ? "" : selectedRound ? "blue" : "red")} 攻方 · ${teamLabel(attacker)}</span>
+            ${defender ? `<span>${teamMark(defender, selectedRound ? "red" : "blue")} 守方 · ${teamLabel(defender)}</span>` : ""}
           </div>
           ${scoreChecks(round, score, record.submitted || readOnly, qualifying)}
         </div>
@@ -593,7 +613,7 @@
               ${qualifying ? "" : `<span>本轮守方 <strong data-points="defense">${score.defense}</strong></span>`}</div>
             ${record.teams.map((team, index) => `<div class="team-total">
               ${teamMark(team, qualifying ? "" : index === 0 ? "red" : "blue")}
-              <span>${team} 队总分</span><strong data-points="total-${index}">${totals[index]}</strong>
+              <span>${teamLabel(team)}总分</span><strong data-points="total-${index}">${totals[index]}</strong>
             </div>`).join("")}
             <div id="tie-controls">${readOnly ? "" : tieControls(record)}</div>
             ${readOnly ? "" : record.submitted
@@ -779,6 +799,17 @@
     downloadFile(`data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,${file}`, name);
   }
 
+  function downloadResetArchive(snapshot) {
+    const excel = window.BootcampExcelExport.write(snapshot.state);
+    const { CFB } = window.XLSX;
+    const zip = CFB.utils.cfb_new();
+    CFB.utils.cfb_add(zip, "event-backup.json", new TextEncoder().encode(snapshot.text));
+    CFB.utils.cfb_add(zip, "event-results.xlsx", Uint8Array.from(atob(excel), character => character.charCodeAt(0)));
+    const data = CFB.write(zip, { fileType: "zip", type: "base64", compression: true });
+    const name = snapshot.name.replace("赛事备份", "重置前备份").replace(/\.json$/, ".zip");
+    downloadFile(`data:application/zip;base64,${data}`, name);
+  }
+
   function downloadFile(href, name) {
     const download = document.createElement("a");
     download.href = href;
@@ -794,100 +825,87 @@
   }
 
   function openReset(kind, view = null) {
-    resetRequest = { kind, view, source: stateVersion(), backupSaved: false, exporting: false };
+    resetRequest = { kind, view, source: stateVersion(), pending: false };
     const event = kind === "event";
     resetDialog.querySelector("#reset-title").textContent = event ? "重置整场赛事？" : "重置所有计分？";
     resetDialog.querySelector("#reset-description").textContent = event
-      ? `先导出一份可恢复的 JSON 备份，再清空${sharedMode ? "共享赛事" : "本机"}的抽签、比分、用时和赛事名次。`
+      ? "确认后会自动下载 ZIP，内含 JSON 备份和 Excel 赛果。随后清空抽签、比分、用时和赛事名次，保留队名。"
       : "清空当前计分表全部轮次的计分项目、倍率和同分判定。保留当前计时记录。";
-    resetExport.hidden = !event;
-    resetExport.disabled = false;
-    resetExcel.hidden = !event;
-    resetExcel.disabled = true;
-    resetConfirm.textContent = event ? "确认重置赛事" : "确认重置计分";
-    resetConfirm.disabled = event;
+    resetConfirm.textContent = event ? "确认重置" : "确认重置计分";
+    resetConfirm.disabled = false;
+    resetCancel.disabled = false;
     resetStatus();
     resetDialog.showModal();
   }
 
-  async function backupBeforeReset() {
-    const request = resetRequest;
-    if (request?.kind !== "event" || request.exporting) return;
-    request.source = stateVersion();
-    request.backupSaved = false;
-    request.exporting = true;
-    resetExport.disabled = true;
-    resetExcel.disabled = true;
-    resetConfirm.disabled = true;
-    resetStatus();
-    const backup = makeBackup();
-    try {
-      if (typeof window.showSaveFilePicker === "function") {
-        const handle = await window.showSaveFilePicker({
-          suggestedName: backup.name,
-          types: [{ description: "赛事备份", accept: { "application/json": [".json"] } }],
-        });
-        const stream = await handle.createWritable();
-        await stream.write(backup.text);
-        await stream.close();
-        if (resetRequest !== request) return;
-        resetConfirm.textContent = "确认重置赛事";
-        resetStatus("备份已保存，可以重置赛事。");
-      } else {
-        downloadBackup(backup);
-        resetConfirm.textContent = "已保存备份，重置赛事";
-        resetStatus("请确认 JSON 文件下载完成后再重置。");
-      }
-      request.backupSaved = true;
-      request.backup = backup;
-      resetExcel.disabled = false;
-      resetConfirm.disabled = false;
-    } catch (error) {
-      if (resetRequest === request) {
-        resetStatus(error.name === "AbortError" ? "已取消保存，请重新导出备份。" : "备份保存失败，请重试。");
-      }
-    } finally {
-      request.exporting = false;
-      if (resetRequest === request) resetExport.disabled = false;
-    }
-  }
-
   async function confirmReset() {
     const request = resetRequest;
-    if (!request || request.exporting || (request.kind === "event" && !request.backupSaved)) return;
+    if (!request || request.pending) return;
     if (request.source !== stateVersion()) {
       if (request.kind === "event") {
-        request.backupSaved = false;
-        resetExcel.disabled = true;
-        resetConfirm.disabled = true;
-        resetStatus("赛事记录已更新，请导出最新备份后再重置。");
+        request.source = stateVersion();
+        resetStatus("赛事记录已更新，请再次确认重置。");
       } else {
         resetDialog.close();
         tell("赛事记录已更新，请重新打开计分重置确认。");
       }
       return;
     }
-    if (request.kind === "event") {
-      if (!await save(T.emptyState())) {
-        resetStatus("赛事重置未保存，请检查浏览器存储后重试。");
+    request.pending = true;
+    resetConfirm.disabled = true;
+    resetCancel.disabled = true;
+    resetStatus();
+    try {
+      if (request.kind === "event") {
+        try {
+          downloadResetArchive(makeBackup());
+        } catch {
+          resetStatus("备份和 Excel 打包失败，赛事仍保留。请重试。");
+          return;
+        }
+        if (!await save(T.resetEvent(state))) {
+          resetStatus("赛事重置未保存，请检查赛事连接后重试。");
+          return;
+        }
+        resetDialog.close();
+        location.hash = "";
+        navigate();
+        tell("已重置赛事，队名已保留。");
+        return;
+      }
+      const { kind, id } = request.view;
+      const record = state[kind][id];
+      if (record?.submitted) return;
+      if (record && !await save({ ...state, [kind]: { ...state[kind], [id]: T.resetScores(record) } })) {
+        resetStatus("计分重置未保存，请重试。");
         return;
       }
       resetDialog.close();
-      location.hash = "";
-      navigate();
-      tell("已重置赛事。");
+      render();
+      tell("已重置当前计分表的所有计分。");
+    } finally {
+      request.pending = false;
+      if (resetRequest === request) {
+        resetConfirm.disabled = false;
+        resetCancel.disabled = false;
+      }
+    }
+  }
+
+  async function saveTeamName(team, name) {
+    if (!canEdit() || !T.TEAMS.includes(team)) return;
+    if (!T.validTeamName(name)) {
+      tell(`请输入 1 到 ${T.TEAM_NAME_LIMIT} 个字符的队名。`);
       return;
     }
-    const { kind, id } = request.view;
-    const record = state[kind][id];
-    if (record?.submitted) return;
-    if (record && !await save({ ...state, [kind]: { ...state[kind], [id]: T.resetScores(record) } })) {
-      resetStatus("计分重置未保存，请重试。");
-      return;
+    const teamNames = { ...state.teamNames };
+    const useDefault = name === T.defaultTeamName(team);
+    if (useDefault) delete teamNames[team];
+    else teamNames[team] = name;
+    if (await save({ ...state, teamNames })) {
+      render();
+      tell(useDefault ? "已恢复默认队名。" : "已保存队名。");
     }
-    resetDialog.close();
-    render();
-    tell("已重置当前计分表的所有计分。");
   }
 
   judgeForm.addEventListener("submit", async event => {
@@ -935,7 +953,7 @@
       return;
     }
     if (action === "cancel-judge-login" && !signingIn) return judgeDialog.close();
-    if (action === "cancel-reset") return resetDialog.close();
+    if (action === "cancel-reset" && !resetRequest?.pending) return resetDialog.close();
     if (action === "cancel-draw") return drawDialog.close();
     if (action === "close-export") return exportDialog.close();
     if (action === "judge-logout" && liveClient) {
@@ -997,16 +1015,8 @@
       return;
     }
     if (action === "open-event-reset" && state.draw.length && !storageIssue) return openReset("event");
-    if (action === "backup-before-reset") return backupBeforeReset();
-    if (action === "excel-before-reset" && resetRequest?.backupSaved) {
-      try {
-        downloadExcel(resetRequest.backup);
-      } catch {
-        resetStatus("Excel 文件未能生成。已导出的 JSON 仍可用于恢复赛事。");
-      }
-      return;
-    }
     if (action === "confirm-reset") return confirmReset();
+    if (action === "reset-team-name") return saveTeamName(control.dataset.team, T.defaultTeamName(control.dataset.team));
     if (action === "draw" && canDraw()) {
       previewDraw();
       drawDialog.showModal();
@@ -1027,6 +1037,11 @@
 
   app.addEventListener("submit", async event => {
     const form = event.target;
+    if (form.dataset.nameTeam) {
+      event.preventDefault();
+      await saveTeamName(form.dataset.nameTeam, form.elements.teamName.value.trim());
+      return;
+    }
     const team = form.dataset.weightTeam;
     if (!team) return;
     event.preventDefault();
@@ -1089,6 +1104,7 @@
   });
 
   drawDialog.addEventListener("close", () => { pendingDraw = []; });
+  resetDialog.addEventListener("cancel", event => { if (resetRequest?.pending) event.preventDefault(); });
   resetDialog.addEventListener("close", () => { resetRequest = null; });
   exportDialog.addEventListener("close", () => { exportSnapshot = null; });
   judgeDialog.addEventListener("cancel", event => {

@@ -153,6 +153,25 @@ main { width: min(100%, 1328px); margin: 0 auto; padding: 22px 24px 46px; }
 .stage-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 20px 22px; }
 .stage h2, .timer-panel h2, .totals-panel h2 { font-family: var(--display); font-size: 1.35rem; margin: 0; }
 .stage-head p { margin: 6px 0 0; color: var(--muted); font-size: .93rem; }
+.team-names-panel { margin-top: 20px; }
+.team-names-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+  padding: 0 22px 20px;
+}
+.team-name-form { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.team-name-form label { color: var(--blue); font-weight: 700; }
+.team-name-form input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #a7b9c7;
+  border-radius: 6px;
+  color: inherit;
+}
+.team-name-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.team-name-actions .button { min-height: 34px; padding: 5px 10px; }
 .stage-actions { display: flex; align-items: center; justify-content: end; flex-wrap: wrap; gap: 8px; }
 .button {
   display: inline-flex;
@@ -331,7 +350,7 @@ table { width: 100%; border-collapse: collapse; text-align: left; font-variant-n
 .match-team .team-mark.red { background: #963e41; color: #fff3f2; }
 .match-team .team-mark.blue { background: #26638d; color: #edf7ff; }
 .match-team strong { margin-left: auto; font-family: var(--latin); font-variant-numeric: tabular-nums; }
-.match-name { flex: 1; font-size: .86rem; }
+.match-name { flex: 1; min-width: 0; font-size: .86rem; overflow-wrap: anywhere; }
 .pending .match-team { color: #bed0dc; }
 .match-winner { background: #234051; }
 .match-winner strong { color: #f2cd8c; }
@@ -544,6 +563,7 @@ input:is([type="checkbox"], [type="radio"]) { accent-color: var(--blue); width: 
   .hero-motto { grid-column: 1; grid-row: auto; width: min(100%, 330px); justify-self: start; }
   .hero-stats { width: 100%; }
   .stage-head, .stage-note { padding-inline: 12px; }
+  .team-names-grid { padding-inline: 12px; }
   .stage-head { align-items: start; }
   .bracket, .bracket-key { padding-inline: 12px; }
   .losses { padding-inline: 11px; }

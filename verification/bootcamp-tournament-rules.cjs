@@ -5,6 +5,26 @@ const T = require("../bootcamp-tournament-rules.js");
 const now = Date.now();
 const finishedClock = seconds => ({ startAt: now - 300_000, elapsedMs: seconds * 1000 });
 
+test("team names are optional, survive an event reset, and stay tied to their team IDs", () => {
+  const state = T.emptyState();
+  assert.equal(T.teamName(state, "A"), "A队");
+  state.teamNames = { A: '银河 <A> & "翼"', D: "星火" };
+  state.draw = [...T.TEAMS];
+  qualifier(state, "A", 1);
+  assert.ok(T.validState(state));
+  const reset = T.resetEvent(state);
+  assert.deepEqual(reset.draw, []);
+  assert.deepEqual(reset.qualification, {});
+  assert.equal(T.teamName(reset, "A"), state.teamNames.A);
+  assert.equal(T.teamName(reset, "D"), "星火");
+  assert.ok(T.validState(reset));
+  delete reset.teamNames.A;
+  assert.equal(T.teamName(reset, "A"), "A队");
+  assert.equal(T.teamName(state, "A"), '银河 <A> & "翼"');
+  assert.equal(T.validState({ ...reset, teamNames: { E: "无效" } }), false);
+  assert.equal(T.validState({ ...reset, teamNames: { A: " ".repeat(30) } }), false);
+});
+
 function qualifier(state, team, areas, seconds = 240) {
   const record = T.newRecord([team]);
   record.rounds[0].areas = record.rounds[0].areas.map((_, index) => index < areas);
