@@ -1,6 +1,6 @@
 # 27科创营结营比赛工作台
 
-工作台由 HTML、CSS 和 JavaScript 组成，使用 GitHub Pages 发布页面，使用 Supabase 保存共享赛事。观众打开比赛网址即可看赛程，已授权的裁判登录后可以抽签、计时和登记成绩。「导出备份」可下载 JSON 备份和 Excel 赛果表。Excel 为每场已登记的比赛保留一张按原计分模板制作的明细表。「导入备份」使用 JSON 文件恢复赛事。
+工作台由 HTML、CSS 和 JavaScript 组成，使用 GitHub Pages 发布页面，使用 Supabase 保存共享赛事。观众打开比赛网址即可看赛程，已授权的裁判登录后可以抽签、计时和登记成绩。点击「导出备份」直接下载 ZIP，内含 JSON 备份和 Excel 赛果表。Excel 为每场已登记的比赛保留一张按原计分模板制作的明细表。「导入备份」可直接使用 ZIP 或旧版 JSON 文件恢复赛事。
 
 ## 比赛流程
 
@@ -20,7 +20,7 @@
 
 - 计分汇总里的「重置所有计分」需二次确认，会清空当前场次所有轮次的计分项目、倍率和同分判定，保留计时。已登记且仍可更正的场次可先点「更正成绩」。
 - 裁判可在比赛赛程的「队名设置」修改或逐队恢复默认队名。队名同步到观众页面及 Excel 赛果，重置赛事时保留。
-- 页眉里的「重置赛事」确认后自动下载 ZIP，内含重置前的 JSON 备份和 Excel 赛果。解压后可通过「导入备份」恢复 JSON。
+- 页眉里的「重置赛事」确认后自动下载重置前的备份。普通导出和重置前导出的 ZIP、JSON、Excel 都使用 `bootcamp27-YYYY-MM-DD_HH-mm-ss` 作为文件名，仅扩展名不同。时间使用北京时间。
 - 「赛事名次」显示已经确定的冠、亚、季、殿军。胜场数按淘汰赛统计，最高得分取排位赛或淘汰赛中已登记的单场总分，最快完成时间取队伍作为攻方时实际记录的正式用时。
 
 ## 静态网站
@@ -37,6 +37,7 @@ GitHub Pages 从 `main` 分支根目录发布。共享模式使用 Supabase 的�
 | --- | --- |
 | `index.html` | GitHub Pages 首页入口 |
 | `bootcamp-workbench.js` | 科创营赛程、计分、计时与备份界面 |
+| `bootcamp-backup.js` | 赛事 ZIP 打包与备份读取 |
 | `bootcamp-workbench.css` | 科创营页面样式 |
 | `bootcamp-tournament-rules.js` | 计分、晋级与名次规则 |
 | `bootcamp-live-sync.js` | 裁判登录、共享赛果读取与订阅 |
@@ -47,5 +48,5 @@ GitHub Pages 从 `main` 分支根目录发布。共享模式使用 Supabase 的�
 运行赛制规则核验。
 
 ```sh
-node --test verification/bootcamp-tournament-rules.cjs
+node --test verification/bootcamp-tournament-rules.cjs verification/bootcamp-backup.cjs
 ```

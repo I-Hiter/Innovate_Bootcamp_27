@@ -359,8 +359,8 @@ table { width: 100%; border-collapse: collapse; text-align: left; font-variant-n
 .losses > span { padding: 5px 8px; background: #224357; color: #edf5fb; border-radius: 5px; font-size: .86rem; }
 .losses > .eliminated { background: #392e38; color: #fad6cf; }
 
-#draw-dialog, #judge-dialog, #export-dialog, .reset-dialog { width: min(92vw, 460px); padding: 0; color: var(--ink); border: 1px solid var(--line); border-top: 4px solid var(--gold); border-radius: var(--radius); box-shadow: 0 25px 70px #081c324c; }
-#draw-dialog::backdrop, #judge-dialog::backdrop, #export-dialog::backdrop, .reset-dialog::backdrop { background: #081d30a6; }
+#draw-dialog, #judge-dialog, .reset-dialog { width: min(92vw, 460px); padding: 0; color: var(--ink); border: 1px solid var(--line); border-top: 4px solid var(--gold); border-radius: var(--radius); box-shadow: 0 25px 70px #081c324c; }
+#draw-dialog::backdrop, #judge-dialog::backdrop, .reset-dialog::backdrop { background: #081d30a6; }
 .reset-dialog { border-top-color: #a33832; }
 #reset-feedback { padding: 8px 10px; border-radius: 6px; background: #edf3f7; color: var(--ink); }
 .draw-body { padding: 22px; }

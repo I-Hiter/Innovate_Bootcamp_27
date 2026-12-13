@@ -16,8 +16,6 @@
   const resetFeedback = resetDialog.querySelector("#reset-feedback");
   const resetCancel = resetDialog.querySelector('[data-action="cancel-reset"]');
   const resetConfirm = resetDialog.querySelector('[data-action="confirm-reset"]');
-  const exportDialog = document.querySelector("#export-dialog");
-  const exportFeedback = document.querySelector("#export-feedback");
   const judgeDialog = document.querySelector("#judge-dialog");
   const judgeForm = document.querySelector("#judge-form");
   const judgeFeedback = document.querySelector("#judge-feedback");
@@ -39,7 +37,6 @@
   let storageIssue = false;
   let pendingDraw = [];
   let resetRequest = null;
-  let exportSnapshot = null;
   let bracketObserver;
   let liveClient = null;
   let sharedRevision = null;
@@ -403,7 +400,7 @@
         </div>
         <div class="table-wrap">
           <table class="schedule">
-            <thead><tr><th scope="col">抽签顺序</th><th scope="col">队伍</th><th scope="col">得分</th><th scope="col">攻方用时</th><th scope="col">车体重量（kg）</th><th scope="col">排名</th><th scope="col">计分表</th></tr></thead>
+            <thead><tr><th scope="col">抽签顺序</th><th scope="col">队伍</th><th scope="col">得分</th><th scope="col">用时</th><th scope="col">车体重量（kg）</th><th scope="col">排名</th><th scope="col">计分表</th></tr></thead>
             <tbody>${draws.map((team, index) => {
               const place = rank.findIndex(entry => entry.team === team);
               const entry = rank[place];
@@ -774,39 +771,11 @@
     }
   }
 
-  function makeBackup() {
+  function downloadEventArchive() {
     const next = structuredClone(state);
     T.settleClocks(next);
-    const timestamp = new Intl.DateTimeFormat("sv-SE", {
-      timeZone: "Asia/Shanghai",
-      dateStyle: "short",
-      timeStyle: "medium",
-    }).format(new Date()).replace(" ", "_").replaceAll(":", "-");
-    return {
-      state: next,
-      text: JSON.stringify(next, null, 2),
-      name: `科创营结营比赛-赛事备份-${timestamp}.json`,
-    };
-  }
-
-  function downloadBackup({ text, name }) {
-    downloadFile(`data:application/json;charset=utf-8,${encodeURIComponent(text)}`, name);
-  }
-
-  function downloadExcel(snapshot) {
-    const file = window.BootcampExcelExport.write(snapshot.state);
-    const name = snapshot.name.replace("赛事备份", "赛事赛果").replace(/\.json$/, ".xlsx");
-    downloadFile(`data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,${file}`, name);
-  }
-
-  function downloadResetArchive(snapshot) {
-    const excel = window.BootcampExcelExport.write(snapshot.state);
-    const { CFB } = window.XLSX;
-    const zip = CFB.utils.cfb_new();
-    CFB.utils.cfb_add(zip, "event-backup.json", new TextEncoder().encode(snapshot.text));
-    CFB.utils.cfb_add(zip, "event-results.xlsx", Uint8Array.from(atob(excel), character => character.charCodeAt(0)));
-    const data = CFB.write(zip, { fileType: "zip", type: "base64", compression: true });
-    const name = snapshot.name.replace("赛事备份", "重置前备份").replace(/\.json$/, ".zip");
+    const excel = window.BootcampExcelExport.write(next);
+    const { data, name } = window.BootcampBackup.makeArchive(next, excel);
     downloadFile(`data:application/zip;base64,${data}`, name);
   }
 
@@ -858,7 +827,7 @@
     try {
       if (request.kind === "event") {
         try {
-          downloadResetArchive(makeBackup());
+          downloadEventArchive();
         } catch {
           resetStatus("备份和 Excel 打包失败，赛事仍保留。请重试。");
           return;
@@ -955,7 +924,6 @@
     if (action === "cancel-judge-login" && !signingIn) return judgeDialog.close();
     if (action === "cancel-reset" && !resetRequest?.pending) return resetDialog.close();
     if (action === "cancel-draw") return drawDialog.close();
-    if (action === "close-export") return exportDialog.close();
     if (action === "judge-logout" && liveClient) {
       if (savingShared) return tell("当前操作正在保存，请稍后退出。");
       try {
@@ -982,19 +950,10 @@
     }
     if (!canEdit()) return;
     if (action === "export") {
-      exportSnapshot = makeBackup();
-      exportFeedback.hidden = true;
-      exportDialog.showModal();
-      return;
-    }
-    if (action === "export-json" && exportSnapshot) return downloadBackup(exportSnapshot);
-    if (action === "export-excel" && exportSnapshot) {
       try {
-        downloadExcel(exportSnapshot);
-        exportFeedback.hidden = true;
+        downloadEventArchive();
       } catch {
-        exportFeedback.textContent = "Excel 文件未能生成，请刷新页面后重试。";
-        exportFeedback.hidden = false;
+        tell("备份和 Excel 打包失败，请重试。");
       }
       return;
     }
@@ -1087,9 +1046,9 @@
     importFile.value = "";
     if (!file || !canEdit()) return;
     try {
-      if (file.size > 100_000) throw new Error("File too large");
-      const imported = T.upgradeState(JSON.parse(await file.text()));
+      const imported = T.upgradeState(await window.BootcampBackup.readBackup(file));
       if (!T.validState(imported)) throw new Error("Invalid tournament backup");
+      if (!canEdit()) return;
       if ((state.draw.length || storageIssue)
         && !window.confirm(`导入将替换${sharedMode ? "共享赛事" : "本机"}当前的记录，确定继续吗？`)) return;
       T.settleClocks(imported);
@@ -1099,14 +1058,13 @@
         tell("已导入赛事备份。");
       }
     } catch {
-      tell("无法导入，请选择由本工作台导出的完整 JSON 备份。");
+      tell("无法导入，请选择本工作台导出的 ZIP 或 JSON 备份。");
     }
   });
 
   drawDialog.addEventListener("close", () => { pendingDraw = []; });
   resetDialog.addEventListener("cancel", event => { if (resetRequest?.pending) event.preventDefault(); });
   resetDialog.addEventListener("close", () => { resetRequest = null; });
-  exportDialog.addEventListener("close", () => { exportSnapshot = null; });
   judgeDialog.addEventListener("cancel", event => {
     if (signingIn) event.preventDefault();
   });

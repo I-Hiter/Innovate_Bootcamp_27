@@ -7,7 +7,7 @@
   <meta name="description" content="哈尔滨工业大学竞技机器人队 27科创营的赛程、抽签、计时和计分工作台">
   <title>27科创营结营比赛 · 哈尔滨工业大学竞技机器人队</title>
   <link rel="icon" type="image/png" href="assets/bootcamp-logo.png">
-  <link rel="stylesheet" href="bootcamp-workbench.css?v=20261213-team-names-reset">
+  <link rel="stylesheet" href="bootcamp-workbench.css?v=20261213-one-click-backup">
   <script src="bootcamp-tournament-rules.js?v=20261213-team-names-reset" defer></script>
   <script src="bootcamp-live-config.js?v=20261209-live-scores" defer></script>
   <script src="bootcamp-live-sync.js?v=20261209-live-scores" defer></script>
@@ -15,7 +15,8 @@
   <script src="bootcamp-score-sheet-template.js?v=20261209-match-details" defer></script>
   <script src="bootcamp-score-sheet-export.js?v=20261213-team-names-reset" defer></script>
   <script src="bootcamp-excel-export.js?v=20261213-team-names-reset" defer></script>
-  <script src="bootcamp-workbench.js?v=20261213-team-names-reset" defer></script>
+  <script src="bootcamp-backup.js?v=20261213-one-click-backup" defer></script>
+  <script src="bootcamp-workbench.js?v=20261213-one-click-backup" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -44,7 +45,7 @@
           <button type="button" data-action="open-event-reset">重置赛事</button>
           <button type="button" data-action="judge-login" hidden>裁判登录</button>
           <button type="button" data-action="judge-logout" hidden>退出裁判</button>
-          <input type="file" id="import-file" accept=".json,application/json" hidden>
+          <input type="file" id="import-file" accept=".zip,.json,application/zip,application/json" hidden>
         </div>
       </div>
     </div>
@@ -73,18 +74,6 @@
         <button class="button primary" type="submit">登录</button>
       </div>
     </form>
-  </dialog>
-  <dialog id="export-dialog" aria-labelledby="export-title">
-    <div class="draw-body">
-      <h2 id="export-title">导出赛事数据</h2>
-      <p>JSON 用于恢复赛事，Excel 包含赛程汇总和每场已登记比赛的计分明细。两份文件来自同一次导出。</p>
-      <p id="export-feedback" role="status" hidden></p>
-      <div class="draw-actions">
-        <button class="button secondary" type="button" data-action="close-export">关闭</button>
-        <button class="button secondary" type="button" data-action="export-json">下载 JSON 备份</button>
-        <button class="button primary" type="button" data-action="export-excel">下载 Excel 赛果</button>
-      </div>
-    </div>
   </dialog>
   <dialog id="reset-dialog" class="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-description">
     <div class="draw-body">
