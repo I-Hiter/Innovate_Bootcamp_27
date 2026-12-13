@@ -294,7 +294,7 @@
           <strong>${scores[index] ?? "—"}</strong>
         </div>`).join("")}`;
     return ready
-      ? `<a data-match="${id}" class="match-card interactive" href="${scoreLink("elimination", id)}" aria-label="${shortTitle}，${teamLabel(teams[0])} 对 ${teamLabel(teams[1])}，${outcome ? "查看计分" : "打开计分表"}">${body}</a>`
+      ? `<a data-match="${id}" class="match-card interactive" href="${scoreLink("elimination", id)}" aria-label="${shortTitle}，${teamLabel(teams[0])} VS ${teamLabel(teams[1])}，${outcome ? "查看计分" : "打开计分表"}">${body}</a>`
       : `<div data-match="${id}" class="match-card pending">${body}</div>`;
   }
 
@@ -577,7 +577,7 @@
       <section class="score-heading">
         ${back}
         <div class="score-title"><h1>${view.title}</h1>${progress}${readOnly ? badge("观众只读") : ""}</div>
-        <p>${qualifying ? "单队进攻 · 一轮决出排位成绩" : `${teamLabel(record.teams[0])}对${teamLabel(record.teams[1])}`}</p>
+        <p>${qualifying ? "单队进攻 · 一轮决出排位成绩" : `${teamLabel(record.teams[0])} VS ${teamLabel(record.teams[1])}`}</p>
       </section>
       <div class="score-layout">
         <div class="score-panel">
