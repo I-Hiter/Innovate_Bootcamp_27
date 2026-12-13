@@ -27,7 +27,6 @@
     lower1: ["首轮落败队 · 高分", "首轮落败队 · 次高分"],
     lower2: ["第 3 场落败队", "第 4 场获胜队"],
     final: ["第 3 场获胜队", "第 5 场获胜队"],
-    reset: ["决赛红方", "决赛蓝方"],
   };
   let state = T.emptyState();
   let stored = null;
@@ -50,7 +49,6 @@
     ["r1a", "lower1", "loss", .7], ["r1b", "lower1", "loss", .7],
     ["upper", "final", "win", .4], ["upper", "lower2", "loss", .7],
     ["lower1", "lower2", "win", .35], ["lower2", "final", "win", .7],
-    ["final", "reset", "win", .5],
   ];
 
   function tell(message) {
@@ -250,6 +248,7 @@
   function findLive() {
     for (const kind of ["qualification", "elimination"]) {
       for (const [id, record] of Object.entries(state[kind])) {
+        if (kind === "elimination" && id === "reset") continue;
         if (record.rounds.some(round => [round.preparation, round.timer].some(timer => timer && !T.timerFinished(timer)))) {
           return scoreLink(kind, id);
         }
@@ -342,7 +341,6 @@
     const bracket = T.bracket(state);
     const { matches } = bracket;
     const complete = Object.values(matches).filter(match => match.outcome).length;
-    const last = matches.reset.needed ? 7 : 6;
     return `
       <section class="hero" aria-labelledby="event-title">
         <div class="hero-copy">
@@ -357,7 +355,7 @@
         <div class="hero-stats">
           <div><span>参赛队伍</span><strong>4</strong></div>
           <div><span>排位赛进度</span><strong>${rank.length}<small> / 4</small></strong></div>
-          <div><span>淘汰赛进度</span><strong>${complete}<small> / ${last}</small></strong></div>
+          <div><span>淘汰赛进度</span><strong>${complete}<small> / ${T.MATCHES.length}</small></strong></div>
         </div>
       </section>
 
@@ -430,12 +428,11 @@
   }
 
   function eliminationSchedule({ matches, wins, losses, champion }, seeded) {
-    const decidingFinal = matches.reset.needed ? matches.reset : matches.final;
-    const runnerUp = champion ? decidingFinal.outcome.loser.team : null;
+    const runnerUp = matches.final.outcome?.loser.team;
     return `
       <section class="stage elimination-stage" aria-labelledby="elimination-title">
         <div class="stage-head">
-          <div><h2 id="elimination-title">淘汰赛</h2><p>红方先攻，第二轮攻守交换。<br>两轮总分高者优先。若总分相同，各自攻方用时短者优先，再为重量较轻者优先。</p></div>
+          <div><h2 id="elimination-title">淘汰赛</h2><p>红方先攻，第二轮攻守交换。决赛一场定冠亚军。<br>两轮总分高者优先。若总分相同，各自攻方用时短者优先，再为重量较轻者优先。</p></div>
           ${champion ? "" : badge(seeded ? "对阵已生成" : "等待排位结果", seeded ? "done" : "")}
         </div>
         <div class="bracket-key">
@@ -456,7 +453,6 @@
             ${matchCard(matches.lower1, "败者组 · 第 1 场")}
             ${matchCard(matches.lower2, "败者组 · 第 2 场")}
             ${matchCard(matches.final, "决赛")}
-            ${matches.reset.needed ? matchCard(matches.reset, "决赛加赛") : ""}
           </div>
         </div>
         <div class="losses" aria-label="各队淘汰赛胜负">

@@ -326,8 +326,7 @@ table { width: 100%; border-collapse: collapse; text-align: left; font-variant-n
 .match-card[data-match="lower1"] { grid-column: 2; grid-row: 9 / span 3; }
 .match-card[data-match="lower2"] { grid-column: 3; grid-row: 8 / span 3; }
 .match-card[data-match="final"] { grid-column: 4; grid-row: 5 / span 3; }
-.match-card[data-match="reset"] { grid-column: 4; grid-row: 9 / span 3; }
-.match-card[data-match="final"], .match-card[data-match="reset"] { border-color: #aa8a59; }
+.match-card[data-match="final"] { border-color: #aa8a59; }
 .match-card.interactive:hover { border-color: #e2bd7b; box-shadow: 0 0 16px #e4ad4942; }
 .match-card.interactive:focus-visible { outline-color: #f2ca85; outline-offset: -3px; }
 .match-head {

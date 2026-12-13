@@ -18,7 +18,6 @@
     { id: "lower1", title: "败者组第一轮", sources: ["r1a", "r1b"] },
     { id: "lower2", title: "败者组第二轮", sources: ["upper", "lower1"] },
     { id: "final", title: "决赛", sources: ["upper", "lower2"] },
-    { id: "reset", title: "决赛加赛", sources: ["final"] },
   ];
 
   function emptyState() {
@@ -215,8 +214,8 @@
     const wins = Object.fromEntries(TEAMS.map(team => [team, 0]));
     const matches = {};
 
-    function add(id, teams, needed = true) {
-      const ready = needed && teams.every(Boolean);
+    function add(id, teams) {
+      const ready = teams.every(Boolean);
       const rounds = ready ? state.elimination[id] : null;
       const record = rounds && rounds.teams.every((team, index) => team === teams[index]) ? rounds : null;
       const outcome = result(record, state.weights);
@@ -224,7 +223,7 @@
         wins[outcome.winner.team] += 1;
         losses[outcome.loser.team] += 1;
       }
-      matches[id] = { id, teams, ready, needed, record, outcome };
+      matches[id] = { id, teams, ready, record, outcome };
       return matches[id];
     }
 
@@ -246,18 +245,15 @@
     const lower1 = add("lower1", paired(first, second, "loser", "lower1"));
     const lower2 = add("lower2", [upper.outcome?.loser.team, lower1.outcome?.winner.team]);
     const final = add("final", [upper.outcome?.winner.team, lower2.outcome?.winner.team]);
-    const needsReset = Boolean(final.outcome && losses[final.outcome.loser.team] < 2);
-    const reset = add("reset", final.teams, needsReset);
-    const champion = (needsReset ? reset.outcome : final.outcome)?.winner.team ?? null;
+    const champion = final.outcome?.winner.team ?? null;
     return { matches, wins, losses, champion };
   }
 
   function standings(state) {
     const { matches, wins } = bracket(state);
-    const decidingFinal = matches.reset.needed ? matches.reset : matches.final;
     const placements = [
-      decidingFinal.outcome?.winner.team,
-      decidingFinal.outcome?.loser.team,
+      matches.final.outcome?.winner.team,
+      matches.final.outcome?.loser.team,
       matches.lower2.outcome?.loser.team,
       matches.lower1.outcome?.loser.team,
     ];
@@ -301,7 +297,8 @@
   }
 
   function runningClocks(state) {
-    return Object.values(state.qualification).concat(Object.values(state.elimination))
+    const matches = MATCHES.map(({ id }) => state.elimination[id]).filter(Boolean);
+    return Object.values(state.qualification).concat(matches)
       .flatMap(record => record.rounds)
       .flatMap(round => [
         { timer: round.preparation, duration: PREP_MS },
@@ -370,7 +367,7 @@
     if (state.seedOrder !== undefined && (!list(state.seedOrder, TEAMS.length)
       || new Set(state.seedOrder).size !== TEAMS.length
       || !state.seedOrder.every(team => state.draw.includes(team) && state.qualification[team]?.submitted))) return false;
-    if (!Object.keys(state.elimination).every(id => MATCHES.some(match => match.id === id))) return false;
+    if (!Object.keys(state.elimination).every(id => id === "reset" || MATCHES.some(match => match.id === id))) return false;
     const checked = { ...state, elimination: {} };
     const pairs = openingPairs(state, seedOrder(state));
     for (const { id } of MATCHES) {
@@ -379,6 +376,11 @@
       const match = bracket(checked, pairs, state.elimination).matches[id];
       if (!match.ready || !validRecord(record, match.teams)) return false;
       checked.elimination[id] = record;
+    }
+    // Keep existing backups readable while excluding the former extra match from the active bracket.
+    if (Object.hasOwn(state.elimination, "reset")) {
+      const final = bracket(checked, pairs, state.elimination).matches.final;
+      if (!final.ready || !validRecord(state.elimination.reset, final.teams)) return false;
     }
     return runningClocks(state).length <= 1;
   }

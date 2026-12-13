@@ -238,7 +238,7 @@ test("a saved first-round sheet keeps the legacy matchups", () => {
   assert.equal(T.bracket(state).losses.B, 1);
 });
 
-test("saved tie decisions stay compatible and exactly two losses eliminate each losing finalist", () => {
+test("the final decides first and second place on either team's win", () => {
   for (const finalWinner of ["A", "C"]) {
     const state = T.emptyState();
     state.draw = [...T.TEAMS];
@@ -257,25 +257,33 @@ test("saved tie decisions stay compatible and exactly two losses eliminate each 
     const lowerRound = state.elimination.lower2;
     lowerRound.rounds[lowerRound.teams.indexOf("C")].timer = finishedClock(75);
     play(state, "final", finalWinner);
-    if (finalWinner === "C") {
-      assert.equal(T.bracket(state).champion, null);
-      assert.equal(T.bracket(state).matches.reset.ready, true);
-      assert.deepEqual(T.standings(state).map(entry => entry.team), [null, null, "B", "D"]);
-      play(state, "reset", "C");
-    } else {
-      assert.equal(T.bracket(state).matches.reset.needed, false);
-    }
-    const { losses, champion } = T.bracket(state);
+    const { losses, champion, matches } = T.bracket(state);
     assert.equal(champion, finalWinner);
-    assert.ok(T.TEAMS.filter(team => team !== champion).every(team => losses[team] === 2));
+    assert.equal(Object.hasOwn(matches, "reset"), false);
+    assert.equal(losses.A, finalWinner === "A" ? 0 : 1);
+    assert.equal(losses.C, finalWinner === "A" ? 2 : 1);
+    assert.equal(losses.B, 2);
+    assert.equal(losses.D, 2);
     const places = T.standings(state);
     assert.deepEqual(places.map(entry => entry.team), finalWinner === "A"
       ? ["A", "C", "B", "D"] : ["C", "A", "B", "D"]);
     assert.deepEqual(places.find(entry => entry.team === "C").stats, {
-      wins: finalWinner === "A" ? 2 : 4,
+      wins: finalWinner === "A" ? 2 : 3,
       highScore: 50,
       bestTimeMs: 75_000,
     });
     assert.deepEqual(places[3].stats, { wins: 0, highScore: 0, bestTimeMs: 240_000 });
+
+    if (finalWinner === "C") {
+      const oldExtra = state.elimination.reset = T.newRecord(matches.final.teams);
+      oldExtra.rounds[0].timer = { startAt: now, elapsedMs: null };
+      assert.ok(T.validState(state));
+      assert.deepEqual(T.runningClocks(state), []);
+      oldExtra.rounds.forEach(round => { round.timer = finishedClock(240); });
+      oldExtra.rounds[0].bonus = true;
+      oldExtra.submitted = true;
+      assert.ok(T.validState(state));
+      assert.deepEqual(T.standings(state), places);
+    }
   }
 });

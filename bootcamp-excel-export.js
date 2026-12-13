@@ -51,16 +51,15 @@
 
     addSheet(book, "淘汰赛",
       ["场次", "阶段", "红方", "红方得分", "红方正式用时", "蓝方", "蓝方得分", "蓝方正式用时", "获胜队", "状态"],
-      T.MATCHES.flatMap(({ id, title }, index) => {
-        const { teams, record, outcome, ready, needed } = matches[id];
-        if (!needed) return [];
+      T.MATCHES.map(({ id, title }, index) => {
+        const { teams, record, outcome, ready } = matches[id];
         const scores = outcome ? T.totals(record) : [];
-        return [[
+        return [
           index + 1, title, teamName(teams[0]), scores[0], officialTime(record?.rounds[0]),
           teamName(teams[1]), scores[1], officialTime(record?.rounds[1]),
           outcome ? teamName(outcome.winner.team) : null,
           outcome ? "已结束" : ready ? record ? "计分中" : "待比赛" : "待对阵",
-        ]];
+        ];
       }), [10, 27, 12, 13, 18, 12, 13, 18, 12, 13]);
 
     const details = draws.flatMap((team, index) => {
